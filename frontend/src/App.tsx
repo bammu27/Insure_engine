@@ -335,7 +335,7 @@ export function App() {
             <div className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-bounce" style={{ animationDelay: '150ms' }} />
             <div className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-bounce" style={{ animationDelay: '300ms' }} />
           </div>
-          <p className="text-xs text-gray-400 font-medium">Loading Halden Assurance…</p>
+          <p className="text-xs text-gray-400 font-medium">Loading AssureAI…</p>
         </div>
       </div>
     );

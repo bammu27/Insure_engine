@@ -174,8 +174,16 @@ TOOL_DEFINITIONS = [
         "type": "function",
         "function": {
             "name": "recommend_policies",
-            "description": "Get tailored product recommendations for the user based on their profile, age, and existing coverage.",
-            "parameters": {"type": "object", "properties": {}},
+            "description": "Get tailored product recommendations for the user based on their profile, age, and existing coverage. Optionally filter by category: 'vehicle', 'health', 'life', 'travel', 'home', 'cyber', 'crop', 'accident', or 'all'.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "category": {
+                        "type": "string",
+                        "description": "Category to filter recommendations: 'vehicle' (or 'car'/'bike'/'motor'), 'health', 'life', 'travel', 'home', 'cyber', 'crop', 'accident', or 'all'",
+                    },
+                },
+            },
         },
     },
     {
@@ -371,22 +379,230 @@ def execute_tool(
             return {"due_payments": due_items}
 
         elif name == "recommend_policies":
-            # Recommend products based on age and existing conditions
             age = user.age or 30
-            owned_product_ids = [p.product_id for p in user.policies]
-            candidates = db.query(Product).filter(~Product.id.in_(owned_product_ids) if owned_product_ids else True).all()
+            raw_cat = (args.get("category") or "").lower().strip()
+
+            category = "all"
+            if any(k in raw_cat for k in ["vehicle", "car", "bike", "motor", "auto", "two_wheeler", "two-wheeler"]):
+                category = "vehicle"
+            elif any(k in raw_cat for k in ["health", "medical", "mediclaim", "hospital"]):
+                category = "health"
+            elif any(k in raw_cat for k in ["life", "term"]):
+                category = "life"
+            elif any(k in raw_cat for k in ["travel", "trip", "flight", "visa"]):
+                category = "travel"
+            elif any(k in raw_cat for k in ["home", "property", "house"]):
+                category = "home"
+            elif any(k in raw_cat for k in ["cyber", "online", "fraud"]):
+                category = "cyber"
+            elif any(k in raw_cat for k in ["accident"]):
+                category = "accident"
+            elif any(k in raw_cat for k in ["saving", "retire", "ulip"]):
+                category = "savings"
+
+            product_meta = {
+                "roadwise-private-car": {
+                    "category": "vehicle",
+                    "highlights": "Comprehensive bumper-to-bumper car insurance with cashless repairs at 5,000+ garages and zero depreciation.",
+                    "key_benefits": [
+                        "Cashless claim repairs at 5,000+ network garages",
+                        "Zero depreciation cover on all plastic, glass, and metal parts",
+                        "24x7 emergency roadside assistance and towing support",
+                    ],
+                },
+                "roadwise-two-wheeler": {
+                    "category": "vehicle",
+                    "highlights": "Comprehensive insurance for motorcycles and scooters covering accidents, theft, and third-party liabilities.",
+                    "key_benefits": [
+                        "Quick digital claims with video self-inspection",
+                        "₹15,00,000 mandatory owner-driver personal accident cover",
+                        "No Claim Bonus (NCB) retention on renewal",
+                    ],
+                },
+                "clearview-health-individual": {
+                    "category": "health",
+                    "highlights": "Individual medical cover with zero room rent capping and cashless hospitalization.",
+                    "key_benefits": [
+                        "Cashless admission across 8,500+ network hospitals",
+                        "Pre and post hospitalization medical expense cover",
+                        "Annual complimentary preventive health checkup",
+                    ],
+                },
+                "clearview-family-floater": {
+                    "category": "health",
+                    "highlights": "Single family floater protecting spouse, children, and parents with 100% restoration.",
+                    "key_benefits": [
+                        "100% sum-insured restoration on exhaustion",
+                        "Maternity and newborn care benefits",
+                        "Cashless daycare and OPD treatments",
+                    ],
+                },
+                "lifeguard-critical-illness": {
+                    "category": "health",
+                    "highlights": "Lump-sum payout upon diagnosis of 36 critical illnesses to protect family income.",
+                    "key_benefits": [
+                        "100% lump-sum payout without requiring hospital bills",
+                        "Covers cancer, heart attack, stroke, and major organ failures",
+                        "Tax exemptions under Section 80D",
+                    ],
+                },
+                "silverline-senior-health": {
+                    "category": "health",
+                    "highlights": "Senior citizen health insurance designed for ages 60–85 with reduced waiting periods.",
+                    "key_benefits": [
+                        "Covers pre-existing conditions after 12 months",
+                        "In-home nursing and post-surgery care support",
+                        "Annual complimentary geriatric health screenings",
+                    ],
+                },
+                "anchor-term-life": {
+                    "category": "life",
+                    "highlights": "Pure risk term life insurance offering high financial protection at affordable fixed rates.",
+                    "key_benefits": [
+                        "High life risk cover up to age 75",
+                        "Tax deductions under Section 80C",
+                        "Optional accidental total permanent disability rider",
+                    ],
+                },
+                "brightpath-child-education": {
+                    "category": "life",
+                    "highlights": "Guaranteed educational milestone payouts securing school and university funds.",
+                    "key_benefits": [
+                        "Milestone payouts at key educational stages",
+                        "Premium waiver benefit if parent passes away",
+                        "Guaranteed maturity bonus additions",
+                    ],
+                },
+                "keystone-home-shield": {
+                    "category": "home",
+                    "highlights": "Comprehensive property insurance covering house structure and contents against fire, theft, and natural disasters.",
+                    "key_benefits": [
+                        "Structure and content protection up to ₹1,00,00,000",
+                        "Emergency temporary accommodation allowance",
+                        "Electrical breakdown cover for appliances",
+                    ],
+                },
+                "wayfarer-international-travel": {
+                    "category": "travel",
+                    "highlights": "Worldwide overseas travel protection for medical emergencies, passport loss, and trip cancellations.",
+                    "key_benefits": [
+                        "Up to $500,000 overseas medical emergency cover",
+                        "Compensation for lost baggage or flight delays",
+                        "24x7 worldwide assistance helpline",
+                    ],
+                },
+                "netguard-personal-cyber": {
+                    "category": "cyber",
+                    "highlights": "Cyber defense cover protecting against financial phishing, identity theft, and online extortion.",
+                    "key_benefits": [
+                        "Reimbursement for fraudulent bank and UPI transactions",
+                        "Legal defense costs for identity theft and cyber harassment",
+                        "Credit score restoration and data recovery support",
+                    ],
+                },
+                "sentinel-personal-accident": {
+                    "category": "accident",
+                    "highlights": "24x7 global accident cover providing financial safety against accidental death and disability.",
+                    "key_benefits": [
+                        "100% sum insured on accidental death or permanent total disability",
+                        "Weekly cash allowance during temporary recovery periods",
+                        "Child education allowance bonus",
+                    ],
+                },
+            }
+
+            owned_product_slugs = {p.product.slug for p in user.policies if p.product}
             recommendations = []
-            for p in candidates:
-                elig = check_product_eligibility(p.slug, age=age, annual_income=user.annual_income, smoker=bool(user.smoker))
-                if elig["eligible"]:
+            existing_coverage_notes = None
+
+            if category == "vehicle":
+                has_car = "roadwise-private-car" in owned_product_slugs
+                has_bike = "roadwise-two-wheeler" in owned_product_slugs
+
+                if has_car and not has_bike:
+                    existing_coverage_notes = "You currently hold an active Roadwise Private Car Comprehensive policy (Policy #8)."
                     recommendations.append({
-                        "product_slug": p.slug,
-                        "product_name": p.name,
-                        "reason": f"Eligible for age {age}. Comprehensive coverage matching your profile.",
+                        "product_slug": "roadwise-two-wheeler",
+                        "product_name": "Roadwise Two-Wheeler Package",
+                        "category": "vehicle",
+                        "reason": "Comprehensive protection for your motorcycle or scooter with digital self-inspection and ₹15 Lakh owner personal accident cover.",
+                        "key_benefits": product_meta["roadwise-two-wheeler"]["key_benefits"],
                     })
-                if len(recommendations) >= 3:
-                    break
-            return {"recommendations": recommendations}
+                    recommendations.append({
+                        "product_slug": "roadwise-private-car-addons",
+                        "product_name": "Roadwise Private Car Add-On Protections",
+                        "category": "vehicle",
+                        "reason": "Enhance your active car policy with Zero Depreciation, 24x7 Roadside Assistance, and Engine & Gearbox Protection riders.",
+                        "key_benefits": [
+                            "Zero Depreciation Cover (Nil-Depreciation on plastic and metal parts)",
+                            "24x7 Emergency Roadside Assistance (towing, flat tyre, jumpstart)",
+                            "Engine and Gearbox Protector against waterlogging damage",
+                            "Return to Invoice (RTI) full original purchase price settlement",
+                        ],
+                    })
+                elif not has_car and has_bike:
+                    existing_coverage_notes = "You currently hold an active two-wheeler insurance policy."
+                    recommendations.append({
+                        "product_slug": "roadwise-private-car",
+                        "product_name": "Roadwise Private Car Comprehensive",
+                        "category": "vehicle",
+                        "reason": "Comprehensive bumper-to-bumper car insurance with cashless repairs across 5,000+ garages and zero depreciation.",
+                        "key_benefits": product_meta["roadwise-private-car"]["key_benefits"],
+                    })
+                elif has_car and has_bike:
+                    existing_coverage_notes = "You already hold active policies for four-wheeler and two-wheeler."
+                    recommendations.append({
+                        "product_slug": "roadwise-private-car-addons",
+                        "product_name": "Vehicle Policy Riders & Enhancements",
+                        "category": "vehicle",
+                        "reason": "Upgrade your existing motor coverage with Zero Depreciation, Consumables Cover, and 24x7 Roadside Assistance.",
+                        "key_benefits": [
+                            "Zero Depreciation Cover for 100% parts reimbursement",
+                            "24x7 Roadside Assistance across India",
+                            "Engine and Gearbox hydrostatic lock protection",
+                        ],
+                    })
+                else:
+                    recommendations.append({
+                        "product_slug": "roadwise-private-car",
+                        "product_name": "Roadwise Private Car Comprehensive",
+                        "category": "vehicle",
+                        "reason": "All-in-one bumper-to-bumper car insurance with cashless claims at 5,000+ garages and 24x7 roadside assistance.",
+                        "key_benefits": product_meta["roadwise-private-car"]["key_benefits"],
+                    })
+                    recommendations.append({
+                        "product_slug": "roadwise-two-wheeler",
+                        "product_name": "Roadwise Two-Wheeler Package",
+                        "category": "vehicle",
+                        "reason": "Complete protection for bikes and scooters against accidents, theft, and third-party liabilities.",
+                        "key_benefits": product_meta["roadwise-two-wheeler"]["key_benefits"],
+                    })
+            else:
+                for slug, meta in product_meta.items():
+                    if category != "all" and meta["category"] != category:
+                        continue
+                    if slug in owned_product_slugs:
+                        continue
+                    p = db.query(Product).filter(Product.slug == slug).first()
+                    if not p:
+                        continue
+                    elig = check_product_eligibility(slug, age=age, annual_income=user.annual_income, smoker=bool(user.smoker))
+                    if elig.get("eligible", True):
+                        recommendations.append({
+                            "product_slug": slug,
+                            "product_name": p.name,
+                            "category": meta["category"],
+                            "reason": meta["highlights"],
+                            "key_benefits": meta["key_benefits"],
+                        })
+                    if len(recommendations) >= 3:
+                        break
+
+            return {
+                "category": category,
+                "recommendations": recommendations,
+                "existing_coverage_notes": existing_coverage_notes,
+            }
 
         elif name == "get_user_profile":
             return {

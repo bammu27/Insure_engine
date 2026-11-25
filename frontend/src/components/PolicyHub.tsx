@@ -394,7 +394,7 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-[#111827] dark:text-white">
-                  Halden Assurance Product Catalog
+                  AssureAI Product Catalog
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   Explore IRDAI compliant health, life, motor, accident, and cyber protection plans

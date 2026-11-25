@@ -104,7 +104,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     try {
       const { user } = await registerApi(payload);
-      setSuccessMsg(`Account created successfully! Welcome to Halden Assurance.`);
+      setSuccessMsg(`Account created successfully! Welcome to AssureAI.`);
       setTimeout(() => {
         onAuthSuccess(user);
         onClose();
@@ -152,12 +152,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
           <div>
             <h2 className="text-xl font-bold tracking-tight text-[#111827] dark:text-white">
-              {mode === 'login' ? 'Sign in to Halden Assurance' : 'Create Policyholder Account'}
+              {mode === 'login' ? 'Sign in to AssureAI' : 'Create Policyholder Account'}
             </h2>
             <p className="text-xs text-gray-500 dark:text-gray-400">
               {mode === 'login' 
                 ? 'Access your policies, filed claims, and tailored AI assistant' 
-                : 'Join Halden Assurance with verified underwriting data for real-life quotes'}
+                : 'Join AssureAI with verified underwriting data for real-life quotes'}
             </p>
           </div>
 
@@ -541,7 +541,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Security / Compliance Footer */}
         <div className="mt-4 text-center text-[10px] text-gray-400 dark:text-gray-500 flex items-center justify-center space-x-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-          <span>Halden Assurance • 256-Bit Bank Grade Encryption • ISO 27001</span>
+          <span>AssureAI • 256-Bit Bank Grade Encryption • ISO 27001</span>
         </div>
       </div>
     </div>

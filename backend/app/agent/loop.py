@@ -81,13 +81,17 @@ def format_tool_result_response(
         citations = [m["heading"] for m in matches]
         top = matches[0]
         excerpt = top["excerpt"].strip()
+        # Clean internal metadata lines like "Product: ... | Section: ..."
+        clean_body = re.sub(r"Product:[^\n]+\n*", "", excerpt)
+        clean_body = re.sub(r"Section:[^\n]+\n*", "", clean_body)
+        clean_body = re.sub(r"#[^\n]+\n*", "", clean_body).strip()
         reply = (
             f"According to the **{top['product']}** policy document (*{top['heading']}*):\n\n"
-            f"{excerpt}\n\n"
+            f"{clean_body}\n\n"
             f"**Citations:**\n" + "\n".join(f"- {c}" for c in citations)
         )
-        clean_excerpt = re.sub(r"\|.*\|", "", excerpt)
-        clean_excerpt = re.sub(r"[*#`_~]", "", clean_excerpt).strip()
+        clean_excerpt = re.sub(r"\|[^\n]*\|?", " ", clean_body)
+        clean_excerpt = re.sub(r"[*#`_~>•-]", " ", clean_excerpt).strip()
         sentences = [s.strip() for s in re.split(r"\.\s+", clean_excerpt) if len(s.strip()) > 5]
         summary_text = ". ".join(sentences[:2]) if sentences else clean_excerpt[:160]
         spoken = f"Under your {top['product']} policy, {summary_text}."
@@ -149,11 +153,11 @@ def format_tool_result_response(
         ]
         names = [p.get("product_name") for p in policies]
         if len(names) == 1:
-            spoken = f"You have one active policy with Halden Assurance: {names[0]}."
+            spoken = f"You have one active policy with AssureAI: {names[0]}."
         elif len(names) == 2:
-            spoken = f"You have two active policies with Halden Assurance: {names[0]} and {names[1]}."
+            spoken = f"You have two active policies with AssureAI: {names[0]} and {names[1]}."
         else:
-            spoken = f"You have {len(names)} active policies with Halden Assurance: {', '.join(names[:-1])}, and {names[-1]}."
+            spoken = f"You have {len(names)} active policies with AssureAI: {', '.join(names[:-1])}, and {names[-1]}."
         return "Here are the policies currently registered to your account:\n\n" + "\n".join(lines), [], spoken
 
     elif tool_name == "file_claim":
@@ -197,15 +201,32 @@ def format_tool_result_response(
 
     elif tool_name == "recommend_policies":
         recos = tool_result.get("recommendations", [])
+        category = tool_result.get("category", "all")
+        existing_notes = tool_result.get("existing_coverage_notes")
+
         if not recos:
             return (
-                "No specific recommendations at this time based on your active policies.",
+                "You currently have comprehensive coverage in this category, and no additional policies are needed at this time.",
                 [],
-                "No specific recommendations at this time based on your active policies.",
+                "You currently have comprehensive coverage in this category.",
             )
-        lines = [f"- **{r['product_name']}** (`{r['product_slug']}`): {r['reason']}" for r in recos]
-        spoken = f"Based on your profile, I recommend {recos[0]['product_name']} for comprehensive protection."
-        return "Based on your underwriting profile, here are recommended insurance plans:\n\n" + "\n".join(lines), [], spoken
+
+        cat_title = f"{category.capitalize()} Insurance" if category and category != "all" else "Insurance Plans"
+        lines = []
+        for i, r in enumerate(recos, start=1):
+            name = r.get("product_name")
+            reason = r.get("reason", "")
+            benefits = r.get("key_benefits", [])
+            benefit_bullets = "".join(f"\n   - {b}" for b in benefits[:3]) if benefits else ""
+            lines.append(f"{i}. **{name}**\n   - **Recommendation:** {reason}{benefit_bullets}")
+
+        out_text = f"Based on your profile and coverage needs, here are tailored recommendations for **{cat_title}**:\n\n" + "\n\n".join(lines)
+        if existing_notes:
+            out_text += f"\n\n> **Active Coverage:** {existing_notes}"
+
+        first_prod = recos[0].get("product_name", "our recommended plan")
+        spoken = f"For {category} insurance, I recommend {first_prod}. {recos[0].get('reason', '')}"
+        return out_text, [], spoken
 
     elif tool_name == "list_products":
         prods = tool_result.get("products", [])
@@ -284,7 +305,7 @@ def clean_and_polish_response(text: str) -> str:
 def build_system_prompt(account_context: dict[str, Any]) -> str:
     """System prompt with live account data embedded and executive formatting rules."""
     return (
-        "You are Halden Assurance's dedicated AI Concierge. Communicate warmly, professionally, and authoritatively.\n\n"
+        "You are AssureAI's dedicated AI Concierge. Communicate warmly, professionally, and authoritatively.\n\n"
         "Persona & Writing Guidelines:\n"
         "1. Direct & Warm Tone: Never use robotic phrases like 'According to the current account data', 'According to my records', or 'Sure, I can provide you with...'. Start directly with the answer.\n"
         "2. No Redundant Self-Prompts: When you have already retrieved and presented claim details, NEVER ask 'Would you like me to check the status now?'. The details are already shown! Instead, explain the current status meaning or constructive next steps.\n"
@@ -293,7 +314,8 @@ def build_system_prompt(account_context: dict[str, Any]) -> str:
         "   - If status is 'Under Review': Explain that bills and estimates are currently being audited by the surveyor.\n"
         "   - If status is 'Paid' or 'Approved': State the settlement amount and payment confirmation.\n"
         "4. Formatting: Use clean markdown bullet points, bold labels (e.g. **Status:**, **Amount:**), and rupee figures (₹).\n"
-        f"5. End with a single polite closing line: '{CLOSING_LINE}'\n\n"
+        "5. Category-Specific Recommendations: When recommending policies, STRICTLY match the user's requested category. For vehicle/motor/car requests, ONLY recommend vehicle insurance products (Roadwise Private Car Comprehensive, Roadwise Two-Wheeler Package) or vehicle add-on riders. NEVER suggest life, health, or child education policies for vehicle queries.\n"
+        f"6. End with a single polite closing line: '{CLOSING_LINE}'\n\n"
         "CURRENT ACCOUNT DATA (JSON):\n"
         f"{json.dumps(account_context, default=str)}"
     )
@@ -368,6 +390,7 @@ def run_agent_query(
         tool_logs: list[dict[str, Any]] = []
         final_answer = ""
         citations: list[str] = []
+        spoken_parts: list[str] = []
 
         # 4. Check if fast_mode is requested or local Ollama is active
         use_ollama = (not fast_mode) and check_ollama_alive()
@@ -418,9 +441,12 @@ def run_agent_query(
             if not final_answer and tool_logs:
                 parts: list[str] = []
                 for log in tool_logs:
-                    sub_answer, sub_citations = format_tool_result_response(
+                    res = format_tool_result_response(
                         log["tool"], log["args"], log["result"]
                     )
+                    sub_answer, sub_citations = res[0], res[1]
+                    if len(res) > 2 and res[2]:
+                        spoken_parts.append(res[2])
                     parts.append(sub_answer)
                     citations.extend(sub_citations)
                 final_answer = "\n\n".join(parts) + f"\n\n{CLOSING_LINE}"
@@ -448,7 +474,10 @@ def run_agent_query(
                         db, conversation.id, user_id, fn_name, fn_args, tool_logs
                     )
 
-                    sub_answer, sub_citations = format_tool_result_response(fn_name, fn_args, tool_res)
+                    res = format_tool_result_response(fn_name, fn_args, tool_res)
+                    sub_answer, sub_citations = res[0], res[1]
+                    if len(res) > 2 and res[2]:
+                        spoken_parts.append(res[2])
                     final_answer += sub_answer + "\n\n"
                     citations.extend(sub_citations)
 
@@ -460,8 +489,12 @@ def run_agent_query(
         # 6. Persist assistant response to SQLite
         save_message(db, conversation_id=conversation.id, role="assistant", content=final_answer)
 
+        raw_spoken = " ".join(spoken_parts).strip() if spoken_parts else final_answer
+        spoken_text = to_spoken_text(raw_spoken)
+
         return {
             "reply": final_answer.strip(),
+            "spoken_reply": spoken_text.strip(),
             "conversation_id": conversation.id,
             "tool_executions": tool_logs,
             "citations": list(set(citations)),

@@ -1,0 +1,580 @@
+{
+  "evaluation_timestamp": "2026-11-24T12:48:53.262168",
+  "total_queries": 20,
+  "metrics": {
+    "MRR": 0.8333,
+    "Hit_Rate_at_1": 0.75,
+    "Hit_Rate_at_3": 0.95,
+    "Hit_Rate_at_5": 0.95,
+    "avg_semantic_similarity": 0.7634
+  },
+  "query_results": [
+    {
+      "query": "what is the waiting period for pre-existing disease",
+      "expected_slugs": [
+        "clearview-health-individual",
+        "clearview-family-floater",
+        "silverline-senior"
+      ],
+      "retrieved_slugs": [
+        "clearview-health-individual",
+        "clearview-family-floater",
+        "clearview-health-individual",
+        "silverline-senior-health",
+        "insurance-terms-explained"
+      ],
+      "top_heading": "Clearview Health Individual > 10. Frequently Asked Questions",
+      "rr": 1.0,
+      "kw_precision": 0.667,
+      "semantic_similarity": 0.7832,
+      "retrieval_latency_ms": 3291.0,
+      "hit_at_k": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03252,
+        0.03202,
+        0.03175
+      ]
+    },
+    {
+      "query": "cataract surgery coverage limit",
+      "expected_slugs": [
+        "clearview-health-individual",
+        "clearview-family-floater",
+        "silverline-senior"
+      ],
+      "retrieved_slugs": [
+        "clearview-health-individual",
+        "silverline-senior-health",
+        "insurance-terms-explained",
+        "insurance-terms-explained",
+        "clearview-health-individual"
+      ],
+      "top_heading": "Clearview Health Individual > 4. Coverage and Benefits",
+      "rr": 1.0,
+      "kw_precision": 0.667,
+      "semantic_similarity": 0.6684,
+      "retrieval_latency_ms": 112.6,
+      "hit_at_k": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03227,
+        0.032,
+        0.03178
+      ]
+    },
+    {
+      "query": "engine damage exclusion in car policy",
+      "expected_slugs": [
+        "roadwise-private-car"
+      ],
+      "retrieved_slugs": [
+        "roadwise-private-car",
+        "roadwise-private-car",
+        "roadwise-two-wheeler",
+        "roadwise-private-car",
+        "roadwise-private-car"
+      ],
+      "top_heading": "Roadwise Private Car Comprehensive > 5. Exclusions",
+      "rr": 1.0,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.8242,
+      "retrieval_latency_ms": 113.2,
+      "hit_at_k": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03279,
+        0.03126,
+        0.03083
+      ]
+    },
+    {
+      "query": "compulsory deductible for private car",
+      "expected_slugs": [
+        "roadwise-private-car"
+      ],
+      "retrieved_slugs": [
+        "roadwise-private-car",
+        "roadwise-private-car",
+        "roadwise-private-car",
+        "roadwise-private-car",
+        "roadwise-private-car"
+      ],
+      "top_heading": "Roadwise Private Car Comprehensive > 7. Premium and Payment",
+      "rr": 1.0,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.7299,
+      "retrieval_latency_ms": 115.8,
+      "hit_at_k": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03252,
+        0.03202,
+        0.03105
+      ]
+    },
+    {
+      "query": "death benefit sum insured term life",
+      "expected_slugs": [
+        "anchor-term-life"
+      ],
+      "retrieved_slugs": [
+        "anchor-term-life",
+        "anchor-term-life",
+        "evergreen-savings-endowment",
+        "evergreen-savings-endowment",
+        "insurance-terms-explained"
+      ],
+      "top_heading": "Anchor Term Life Plan > 4. Coverage and Benefits",
+      "rr": 1.0,
+      "kw_precision": 0.333,
+      "semantic_similarity": 0.8351,
+      "retrieval_latency_ms": 120.2,
+      "hit_at_k": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03279,
+        0.032,
+        0.03012
+      ]
+    },
+    {
+      "query": "roadside assistance add-on for car",
+      "expected_slugs": [
+        "roadwise-private-car",
+        "roadwise-two-wheeler"
+      ],
+      "retrieved_slugs": [
+        "roadwise-two-wheeler",
+        "roadwise-private-car",
+        "roadwise-private-car",
+        "roadwise-private-car",
+        "roadwise-private-car"
+      ],
+      "top_heading": "Roadwise Two-Wheeler Package > 4. Coverage and Benefits",
+      "rr": 1.0,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.626,
+      "retrieval_latency_ms": 106.8,
+      "hit_at_k": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03151,
+        0.0311,
+        0.0308
+      ]
+    },
+    {
+      "query": "two wheeler insurance premium calculation",
+      "expected_slugs": [
+        "roadwise-two-wheeler"
+      ],
+      "retrieved_slugs": [
+        "roadwise-two-wheeler",
+        "roadwise-two-wheeler",
+        "roadwise-two-wheeler",
+        "roadwise-two-wheeler",
+        "roadwise-two-wheeler"
+      ],
+      "top_heading": "Roadwise Two-Wheeler Package > 7. Premium and Payment",
+      "rr": 1.0,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.7697,
+      "retrieval_latency_ms": 100.7,
+      "hit_at_k": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03252,
+        0.03126,
+        0.03125
+      ]
+    },
+    {
+      "query": "critical illness cover diagnosis benefit",
+      "expected_slugs": [
+        "lifeguard-critical-illness"
+      ],
+      "retrieved_slugs": [
+        "lifeguard-critical-illness",
+        "lifeguard-critical-illness",
+        "lifeguard-critical-illness",
+        "lifeguard-critical-illness",
+        "lifeguard-critical-illness"
+      ],
+      "top_heading": "Lifeguard Critical Illness Cover > 4. Coverage and Benefits",
+      "rr": 1.0,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.786,
+      "retrieval_latency_ms": 117.4,
+      "hit_at_k": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03252,
+        0.03175,
+        0.03175
+      ]
+    },
+    {
+      "query": "cyber insurance online fraud coverage",
+      "expected_slugs": [
+        "netguard-personal-cyber"
+      ],
+      "retrieved_slugs": [
+        "netguard-personal-cyber",
+        "netguard-personal-cyber",
+        "netguard-personal-cyber",
+        "netguard-personal-cyber",
+        "netguard-personal-cyber"
+      ],
+      "top_heading": "Netguard Personal Cyber Cover > 4. Coverage and Benefits",
+      "rr": 1.0,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.7822,
+      "retrieval_latency_ms": 115.1,
+      "hit_at_k": {
+        "1": true,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03252,
+        0.03252,
+        0.03102
+      ]
+    },
+    {
+      "query": "home insurance fire and theft protection",
+      "expected_slugs": [
+        "keystone-home-shield"
+      ],
+      "retrieved_slugs": [
+        "insurance-terms-explained",
+        "keystone-home-shield",
+        "keystone-home-shield",
+        "keystone-home-shield",
+        "keystone-home-shield"
+      ],
+      "top_heading": "Insurance Terms Explained Simply > H. Motor, Home and General Insurance Terms > Peril",
+      "rr": 0.5,
+      "kw_precision": 0.75,
+      "semantic_similarity": 0.7059,
+      "retrieval_latency_ms": 113.0,
+      "hit_at_k": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03178,
+        0.03175,
+        0.03154
+      ]
+    },
+    {
+      "query": "travel insurance trip cancellation refund",
+      "expected_slugs": [
+        "wayfarer-international-travel"
+      ],
+      "retrieved_slugs": [
+        "wayfarer-international-travel",
+        "wayfarer-international-travel",
+        "wayfarer-international-travel",
+        "wayfarer-international-travel",
+        "insurance-terms-explained"
+      ],
+      "top_heading": "Wayfarer International Travel Cover > 9. Policy Conditions (Agreement Terms)",
+      "rr": 1.0,
+      "kw_precision": 0.667,
+      "semantic_similarity": 0.7834,
+      "retrieval_latency_ms": 126.8,
+      "hit_at_k": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03227,
+        0.0311,
+        0.03062
+      ]
+    },
+    {
+      "query": "crop insurance for drought and flood loss",
+      "expected_slugs": [
+        "harvest-shield-crop"
+      ],
+      "retrieved_slugs": [
+        "harvest-shield-crop",
+        "harvest-shield-crop",
+        "harvest-shield-crop",
+        "harvest-shield-crop",
+        "harvest-shield-crop"
+      ],
+      "top_heading": "Harvest Shield Crop Cover > 4. Coverage and Benefits",
+      "rr": 1.0,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.7946,
+      "retrieval_latency_ms": 113.6,
+      "hit_at_k": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03279,
+        0.03226,
+        0.0315
+      ]
+    },
+    {
+      "query": "personal accident cover disability benefit",
+      "expected_slugs": [
+        "sentinel-personal-accident"
+      ],
+      "retrieved_slugs": [
+        "sentinel-personal-accident",
+        "sentinel-personal-accident",
+        "sentinel-personal-accident",
+        "sentinel-personal-accident",
+        "sentinel-personal-accident"
+      ],
+      "top_heading": "Sentinel Personal Accident Cover > 2. Key Facts at a Glance",
+      "rr": 1.0,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.7762,
+      "retrieval_latency_ms": 122.3,
+      "hit_at_k": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03227,
+        0.032,
+        0.03175
+      ]
+    },
+    {
+      "query": "ULIP unit linked investment plan",
+      "expected_slugs": [
+        "summit-wealth-builder"
+      ],
+      "retrieved_slugs": [
+        "insurance-terms-explained",
+        "summit-wealth-builder-ulip",
+        "summit-wealth-builder-ulip",
+        "summit-wealth-builder-ulip",
+        "summit-wealth-builder-ulip"
+      ],
+      "top_heading": "Insurance Terms Explained Simply > F. ULIP Terms > ULIP (Unit Linked Insurance Plan)",
+      "rr": 0.5,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.8011,
+      "retrieval_latency_ms": 117.7,
+      "hit_at_k": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03252,
+        0.03227,
+        0.03151
+      ]
+    },
+    {
+      "query": "senior citizen health insurance waiting period",
+      "expected_slugs": [
+        "silverline-senior-health"
+      ],
+      "retrieved_slugs": [
+        "silverline-senior-health",
+        "silverline-senior-health",
+        "insurance-terms-explained",
+        "silverline-senior-health",
+        "silverline-senior-health"
+      ],
+      "top_heading": "Silverline Senior Health > 6. Waiting Periods and Policy Term",
+      "rr": 1.0,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.8029,
+      "retrieval_latency_ms": 118.2,
+      "hit_at_k": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03252,
+        0.03132,
+        0.03021
+      ]
+    },
+    {
+      "query": "child education plan survival benefit",
+      "expected_slugs": [
+        "brightpath-child-education"
+      ],
+      "retrieved_slugs": [
+        "brightpath-child-education",
+        "brightpath-child-education",
+        "brightpath-child-education",
+        "brightpath-child-education",
+        "brightpath-child-education"
+      ],
+      "top_heading": "Brightpath Child Education Plan > 1. Product Overview",
+      "rr": 1.0,
+      "kw_precision": 0.667,
+      "semantic_similarity": 0.7638,
+      "retrieval_latency_ms": 106.4,
+      "hit_at_k": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03279,
+        0.03226,
+        0.0315
+      ]
+    },
+    {
+      "query": "cashless hospitalization network hospital",
+      "expected_slugs": [
+        "clearview-health-individual",
+        "clearview-family-floater",
+        "silverline-senior"
+      ],
+      "retrieved_slugs": [
+        "insurance-terms-explained",
+        "insurance-terms-explained",
+        "silverline-senior-health",
+        "insurance-terms-explained",
+        "clearview-health-individual"
+      ],
+      "top_heading": "Insurance Terms Explained Simply > G. Health Insurance Terms > Network Hospital",
+      "rr": 0.3333,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.7633,
+      "retrieval_latency_ms": 115.6,
+      "hit_at_k": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03279,
+        0.03226,
+        0.0315
+      ]
+    },
+    {
+      "query": "zero depreciation car insurance add-on",
+      "expected_slugs": [
+        "roadwise-private-car"
+      ],
+      "retrieved_slugs": [
+        "insurance-terms-explained",
+        "insurance-terms-explained",
+        "roadwise-private-car",
+        "roadwise-private-car",
+        "roadwise-two-wheeler"
+      ],
+      "top_heading": "Insurance Terms Explained Simply > H. Motor, Home and General Insurance Terms > Zero Depreciation",
+      "rr": 0.3333,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.7785,
+      "retrieval_latency_ms": 116.3,
+      "hit_at_k": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03279,
+        0.03226,
+        0.0315
+      ]
+    },
+    {
+      "query": "savings plan endowment maturity benefit",
+      "expected_slugs": [
+        "evergreen-savings-endowment"
+      ],
+      "retrieved_slugs": [
+        "evergreen-savings-endowment",
+        "insurance-terms-explained",
+        "insurance-terms-explained",
+        "evergreen-savings-endowment",
+        "evergreen-savings-endowment"
+      ],
+      "top_heading": "Evergreen Savings Endowment Plan > 1. Product Overview",
+      "rr": 1.0,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.7627,
+      "retrieval_latency_ms": 118.9,
+      "hit_at_k": {
+        "1": false,
+        "3": true,
+        "5": true
+      },
+      "scores": [
+        0.03202,
+        0.03151,
+        0.03132
+      ]
+    },
+    {
+      "query": "retirement income annuity plan",
+      "expected_slugs": [
+        "horizon-retirement-income"
+      ],
+      "retrieved_slugs": [
+        "horizon-retirement-annuity",
+        "horizon-retirement-annuity",
+        "horizon-retirement-annuity",
+        "horizon-retirement-annuity",
+        "horizon-retirement-annuity"
+      ],
+      "top_heading": "Horizon Retirement Income Plan > 5. Exclusions",
+      "rr": 0.0,
+      "kw_precision": 1.0,
+      "semantic_similarity": 0.7305,
+      "retrieval_latency_ms": 114.4,
+      "hit_at_k": {
+        "1": false,
+        "3": false,
+        "5": false
+      },
+      "scores": [
+        0.03227,
+        0.032,
+        0.03151
+      ]
+    }
+  ]
+}

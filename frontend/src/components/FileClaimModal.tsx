@@ -66,7 +66,7 @@ export const FileClaimModal: React.FC<FileClaimModalProps> = ({
                 Claim Filed Successfully!
               </h3>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Claim assigned to Halden Automated Adjudication Engine. You can track status in real-time.
+                Claim assigned to AssureAI Automated Adjudication Engine. You can track status in real-time.
               </p>
             </div>
           </div>

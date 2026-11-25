@@ -15,14 +15,14 @@ import type {
 const API_BASE_URL: string =
   (import.meta as any).env?.VITE_API_URL ?? 'http://localhost:8000';
 
-export const TOKEN_STORAGE_KEY = 'halden_auth_token';
+export const TOKEN_STORAGE_KEY = 'assure_auth_token';
 
 const MOCK_TOKENS = ['demo_mode', 'mock_jwt_token'];
 
 // ─── Token helpers ───────────────────────────────────────────────────────────
 
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_STORAGE_KEY);
+  return localStorage.getItem(TOKEN_STORAGE_KEY) || localStorage.getItem('halden_auth_token');
 }
 
 export function storeToken(token: string): void {
@@ -37,6 +37,93 @@ export function clearToken(): void {
 export function hasRealToken(): boolean {
   const t = getStoredToken();
   return !!t && !MOCK_TOKENS.includes(t);
+}
+
+/** Obtain a short-lived ticket for the voice WebSocket. */
+export async function getVoiceTicketApi(): Promise<string | null> {
+  try {
+    const token = getStoredToken();
+    const res = await fetch(`${API_BASE_URL}/voice/ticket`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return data.ticket || null;
+    }
+  } catch (err) {
+    console.warn('[getVoiceTicketApi] failed, fallback to direct query token', err);
+  }
+  return null;
+}
+
+/** HTTP Text-to-Speech: Fetch WAV audio Blob from backend via HTTPS/HTTP POST */
+export async function fetchHttpTTSBlob(text: string): Promise<Blob> {
+  const token = getStoredToken();
+  const res = await fetch(`${API_BASE_URL}/voice/tts`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ text, format: 'audio' }),
+  });
+  if (!res.ok) {
+    throw new Error(`TTS audio stream failed: ${res.statusText}`);
+  }
+  return res.blob();
+}
+
+/** HTTP Text-to-Speech: Fetch Base64 WAV from backend via HTTPS/HTTP POST */
+export async function fetchHttpTTSJson(text: string): Promise<string> {
+  const token = getStoredToken();
+  const res = await fetch(`${API_BASE_URL}/voice/tts`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ text, format: 'json' }),
+  });
+  if (!res.ok) {
+    throw new Error(`TTS JSON failed: ${res.statusText}`);
+  }
+  const data = await res.json();
+  return data.audio_base64;
+}
+
+/** HTTP Voice Chat Query: Request answer and audio stream over HTTPS/HTTP */
+export async function askVoiceHttpApi(
+  query: string,
+  conversationId?: number
+): Promise<{
+  reply: string;
+  spoken_reply: string;
+  audio_base64: string;
+  conversation_id: number;
+  citations: string[];
+  tools_executed?: string[];
+}> {
+  const token = getStoredToken();
+  const res = await fetch(`${API_BASE_URL}/voice/chat`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      query,
+      conversation_id: conversationId,
+      fast_mode: true,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Voice HTTP query failed: ${res.statusText}`);
+  }
+  return res.json();
 }
 
 function toNumericId(id?: string | number): number | undefined {
@@ -794,7 +881,7 @@ function mockAssistantReply(query: string): AssistantResult {
 
   if (qLower.includes('compare') || qLower.includes('health')) {
     return {
-      reply: `Here is a side-by-side comparison of Halden Assurance's flagship health plans:
+      reply: `Here is a side-by-side comparison of AssureAI's flagship health plans:
 
 | Coverage Feature | Clearview Health Individual | Clearview Family Floater | Silverline Senior Health |
 |---|---|---|---|
@@ -832,7 +919,7 @@ Would you like me to calculate your tailored annual premium or check your family
 
 1. **Verify Incident:** Ensure you have the incident date and a digital copy of your bill, discharge summary, or garage estimate.
 2. **Submit Claim:** Open the **My Policies & Claims** hub and click **+ File a New Claim**.
-3. **Cashless Tracking:** Once submitted, Halden's automated rules engine reviews the coverage clauses and updates your status in real-time.
+3. **Cashless Tracking:** Once submitted, AssureAI's automated rules engine reviews the coverage clauses and updates your status in real-time.
 
 You currently have **1 claim under review** (CLM-2026-9430 for Roadwise Car) and **1 active submitted claim**. Would you like me to open the claim filing wizard for you now?`,
       citations: [
@@ -847,7 +934,7 @@ You currently have **1 claim under review** (CLM-2026-9430 for Roadwise Car) and
 
   if (qLower.includes('deductible') || qLower.includes('copay')) {
     return {
-      reply: `In insurance, a **deductible** is the initial portion of an admissible claim amount that you agree to pay out-of-pocket before Halden Assurance covers the remainder.
+      reply: `In insurance, a **deductible** is the initial portion of an admissible claim amount that you agree to pay out-of-pocket before AssureAI covers the remainder.
 
 - **Clearview Health Individual:** Features **₹0 compulsory deductible** on standard inpatient hospitalization.
 - **Roadwise Private Car:** Has a mandatory regulatory deductible of **₹1,000** for claims under 1500cc engines (₹2,000 for higher displacement).
@@ -865,7 +952,7 @@ Would you like to review your deductible schedule for Policy #HAL-POL-2026-38194
   }
 
   return {
-    reply: `Based on your policy documentation with **Halden Assurance**:
+    reply: `Based on your policy documentation with **AssureAI**:
 
 Your account is in good standing with **3 active policies** providing a total aggregate protection of **₹1,24,50,000**. 
 

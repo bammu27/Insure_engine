@@ -11,6 +11,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
 from datetime import date
 from sqlalchemy.orm import Session
+from sqlalchemy import func
+
 
 from app.db.session import get_db
 from app.db.models.user import User

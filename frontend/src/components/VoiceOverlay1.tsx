@@ -71,7 +71,7 @@ declare global {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const GREETING = "Hello! I'm your Halden Assurance AI concierge. How can I help you today?";
+const GREETING = "Hello! I'm your AssureAI AI concierge. How can I help you today?";
 
 const PREFERRED_VOICES = [
     'Google UK English Female',
@@ -545,8 +545,8 @@ export const VoiceOverlay: React.FC<VoiceOverlayProps> = ({ isOpen, onClose, onS
     const stateBadge: Record<VoiceState, string> = {
         greeting: 'Greeting…',
         listening: 'Listening (Live)',
-        thinking: 'Checking Halden records…',
-        speaking: 'Halden Agent Speaking',
+        thinking: 'Checking AssureAI records…',
+        speaking: 'AssureAI Agent Speaking',
         muted: 'Microphone Muted',
         unsupported: 'Voice Unsupported',
     };
@@ -563,7 +563,7 @@ export const VoiceOverlay: React.FC<VoiceOverlayProps> = ({ isOpen, onClose, onS
     const hintText: Record<VoiceState, string> = {
         greeting: 'Getting ready…',
         listening: 'Ask about policies, claims, quotes, or terms',
-        thinking: 'Checking Halden records…',
+        thinking: 'Checking AssureAI records…',
         speaking: 'Tap the orb to skip speaking, or mute the speaker to read at your own pace',
         muted: 'Microphone is off. Tap the mic to turn it on',
         unsupported: '',
@@ -590,7 +590,7 @@ export const VoiceOverlay: React.FC<VoiceOverlayProps> = ({ isOpen, onClose, onS
                             <ShieldCheck className="w-5 h-5" />
                         </div>
                         <div>
-                            <span className="font-semibold text-sm tracking-tight text-white">Halden Real-Time Voice</span>
+                            <span className="font-semibold text-sm tracking-tight text-white">AssureAI Live Voice</span>
                             <span className="block text-[11px] text-emerald-400 font-mono">Voice & Text</span>
                         </div>
                     </div>

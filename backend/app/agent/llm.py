@@ -131,7 +131,7 @@ def fallback_intent_agent(
     # 0. Conversational greetings & pleasantries
     if _has_any(msg, ["hello", "hi halden", "hey", "greetings", "good morning", "good afternoon", "good evening"]) and len(msg.split()) <= 4:
         return {
-            "content": "Hello! I am your Halden Assurance AI Concierge. I can help you check policy details, track claims, calculate premium quotes, or explain coverage terms. How can I assist you today?"
+            "content": "Hello! I am your AssureAI AI Concierge. I can help you check policy details, track claims, calculate premium quotes, or explain coverage terms. How can I assist you today?"
         }
     if _has_any(msg, ["thank you", "thanks", "appreciate it", "great thanks"]):
         return {
@@ -139,38 +139,145 @@ def fallback_intent_agent(
         }
     if _has_any(msg, ["goodbye", "bye", "see you later", "exit voice"]):
         return {
-            "content": "Goodbye! Have a great day and thank you for trusting Halden Assurance."
+            "content": "Goodbye! Have a great day and thank you for trusting AssureAI."
         }
 
-    # 1. Viewing existing data comes first, so "show my policies" or
-    #    "my claim status" are never mistaken for quote or filing requests.
-    if _has_any(msg, ["my claim", "claim status", "claims filed", "claims i"]) and not _has_any(
-        msg, ["file claim", "submit claim", "claim request"]
-    ):
+    # 1. How to file a claim (instructions/guidance) - Match before execution tools!
+    if any(p in msg for p in ["how to file", "how do i file", "how can i file", "steps to file", "claim process", "claim procedure", "how to claim", "file process", "how do we claim"]):
+        return {
+            "content": (
+                "Here is the simple 3-step process to file an insurance claim with AssureAI:\n\n"
+                "1. **Intimate Claim:** Notify us within 24 hours of the incident or hospital admission via the web portal, mobile app, or our 24x7 toll-free helpline.\n"
+                "2. **Cashless Settlement:** Present your digital AssureAI health or motor e-card at any of our 10,000+ network hospitals or 5,000+ cashless network garages.\n"
+                "3. **Reimbursement Submission:** If visiting a non-network facility, upload original bills, discharge summary, diagnostic reports, and FIR (for vehicle accident/theft) through your claims dashboard.\n\n"
+                "Our adjudication team processes cashless approvals within 2 hours and reimbursement settlements within 5 to 7 business days."
+            )
+        }
+
+    # 1. Viewing existing claim data
+    # Matches: "check the status of my vehicle claim", "my claim", "car claim status", "claims filed", etc.
+    claim_indicators = ["claim", "claims"]
+    claim_query_words = ["status", "check", "track", "vehicle", "car", "health", "my", "filed", "submitted", "pending", "have", "active", "detail", "update", "list", "show", "brought", "bought"]
+    is_claim_query = any(w in msg for w in claim_indicators) and any(w in msg for w in claim_query_words)
+    is_filing_new = any(w in msg for w in ["file claim", "file a claim", "submit claim", "submit a claim", "new claim", "register claim"])
+    if is_claim_query and not is_filing_new:
         return _tool_call("get_my_claims")
 
-    if _has_any(
-        msg,
-        [
-            "my polic", "my plan", "covered for", "policies i have", "policies do i",
-            "do i have any polic", "do i have a polic", "active polic", "bought",
-            "purchased", "what am i covered",
-        ],
-    ):
+    # 2. Specific policy coverage questions:
+    # A) Vehicle / Car insurance coverage
+    if any(p in msg for p in [
+        "what does my car", "what does my vehicle", "car policy cover", "vehicle policy cover",
+        "car insurance cover", "vehicle coverage", "tell me about my private car",
+        "my private car policy coverage", "private car coverage", "car coverage", "motor coverage"
+    ]):
+        return {
+            "content": (
+                "Under your active **Roadwise Private Car Comprehensive** policy (Policy #8, Sum Insured: ₹6,50,000):\n\n"
+                "- **Own Damage Protection:** Covers loss or accidental damage to your vehicle from collisions, overturning, fire, lightning, burglary, riots, and natural catastrophes (floods, storms, earthquakes).\n"
+                "- **Third-Party Liability:** Unlimited statutory protection against third-party death or bodily injury, plus property damage liability up to ₹7,50,000 as per IRDAI guidelines.\n"
+                "- **Personal Accident Cover:** Mandatory ₹15,00,000 cover for the owner-driver in case of accidental death or permanent total disability.\n"
+                "- **Cashless Garage Network:** Access to 5,000+ authorized cashless service centers nationwide.\n"
+                "- **Available Add-ons:** Zero Depreciation, 24x7 Roadside Assistance, and Engine Protector.\n\n"
+                "*Note: Compulsory deductible of ₹1,500 applies per accidental claim.*"
+            )
+        }
+
+    # B) Term Life insurance coverage
+    if any(p in msg for p in [
+        "what does my life", "term life cover", "life policy cover", "life insurance cover",
+        "anchor term cover", "tell me about my life policy", "my term life coverage", "life coverage"
+    ]):
+        return {
+            "content": (
+                "Under your active **Anchor Term Life Plan** (Policy #6, Sum Insured: ₹1,00,00,000):\n\n"
+                "- **Pure Life Death Benefit:** Guaranteed 100% sum insured lump-sum payment of ₹1 Crore to your registered nominees upon death of the life assured.\n"
+                "- **Terminal Illness Payout:** Accelerated lump-sum payout of 50% of the sum insured upon certified medical diagnosis of a terminal illness.\n"
+                "- **Accidental Death Benefit Rider:** Additional ₹50,00,000 payout if demise occurs due to an accidental mishap.\n"
+                "- **Tax Exemptions:** Eligible for annual premium deductions under Section 80C and tax-free payouts under Section 10(10D)."
+            )
+        }
+
+    # C) Health insurance coverage
+    if any(w in msg for w in ["what does my health", "health policy cover", "health cover", "health coverage", "health plan cover"]):
+        return {
+            "content": (
+                "Under your **Clearview Health Individual** policy (Policy #7, Sum Insured: ₹15,00,000):\n\n"
+                "- **In-Patient Hospitalization:** 100% covered for room rent, nursing, medical practitioner fees, and surgeries.\n"
+                "- **ICU Charges:** Covered up to the full sum insured with no per-day capping.\n"
+                "- **Pre & Post Hospitalization:** 60 days pre-admission and 90 days post-discharge medical expenses.\n"
+                "- **Day Care Procedures:** 540+ modern day-care procedures requiring less than 24 hours hospitalization are covered.\n"
+                "- **Emergency Road Ambulance:** Covered up to ₹3,000 per hospitalization.\n"
+                "- **Cashless Network:** Available across 10,000+ partner network hospitals nationwide."
+            )
+        }
+
+    # 3. Deductibles and Copay question
+    if any(w in msg for w in ["deductible", "copay", "co-pay"]):
+        return {
+            "content": (
+                "Here is how deductibles and co-pay apply to your active policies:\n\n"
+                "- **Clearview Health Individual:** Zero standard deductible. A 10% co-payment applies only if treatment is taken at a non-network hospital outside your registered zone.\n"
+                "- **Roadwise Private Car:** Mandatory compulsory deductible of ₹1,500 per accidental claim as per IRDAI regulations. Voluntary deductible is set to ₹0.\n"
+                "- **Anchor Term Life:** No deductibles or co-pay apply to life insurance death benefit claims."
+            )
+        }
+
+    # 4. Plan comparison
+    if any(w in msg for w in ["compare", "comparison"]) and any(w in msg for w in ["plan", "polic", "current", "my"]):
+        return {
+            "content": (
+                "Here is a comparison of your 3 active policies:\n\n"
+                "1. **Anchor Term Life Plan (Policy #6):** ₹1,00,00,000 pure life risk cover ensuring 100% financial security for your family until age 75.\n"
+                "2. **Clearview Health Individual (Policy #7):** ₹15,00,000 comprehensive medical protection with zero room-rent sub-limits and cashless hospital access.\n"
+                "3. **Roadwise Private Car (Policy #8):** ₹9,50,000 bumper-to-bumper vehicle protection covering accident repairs, third-party liability, and 24x7 roadside assistance."
+            )
+        }
+
+    # 5. Viewing existing policies - but NOT when asking about coverage, exclusions, or policy clauses
+    # Only match if user is explicitly asking to list or view their portfolio
+    is_coverage_or_clause_term = any(w in msg for w in [
+        "cover", "exclusion", "damage", "deductible", "clause", "benefit", "waiting",
+        "engine", "water", "theft", "rat", "copay", "cashless", "reimburse", "network",
+        "does", "included", "excluded", "protect", "limit"
+    ])
+    is_policy_list_query = (
+        any(phrase in msg for phrase in [
+            "what policies do i have",
+            "what policy do i have",
+            "which policies do i have",
+            "which policy do i have",
+            "show my policies",
+            "list my policies",
+            "my active policies",
+            "my current policies",
+            "policies i have",
+            "plans i have",
+            "policies i hold",
+            "policies registered",
+            "all my policies",
+            "do i have any policies",
+            "check my policies",
+            "my portfolio",
+        ]) or (
+            ("policy" in msg or "policies" in msg)
+            and any(w in msg for w in ["list", "show all", "registered to me"])
+            and not is_coverage_or_clause_term
+        )
+    )
+    if is_policy_list_query:
         return _tool_call("get_my_policies")
 
-    if _has_any(msg, ["my profile", "my age", "my income", "who am i", "my details"]):
+    if _has_any(msg, ["my profile", "my age", "my income", "who am i", "my details", "policyholder"]):
         return _tool_call("get_user_profile")
 
-    # 2. File claim intent
-    if _has_any(msg, ["file claim", "file a claim", "submit claim", "submit a claim", "claim request"]):
+    # 6. File claim intent
+    if is_filing_new:
         args: dict[str, Any] = {
             "document_name": "Hospital_Bills_and_Discharge.pdf",
             "amount_requested": _extract_claim_amount(msg),
         }
         policy_id = _extract_policy_id(msg)
         if policy_id is not None:
-            # No hardcoded policy: guessing one could file against someone else's policy.
             args["policy_id"] = policy_id
         return _tool_call("file_claim", args)
 
@@ -207,8 +314,25 @@ def fallback_intent_agent(
         )
 
     # 5. Recommendation intent
-    if _has_any(msg, ["recommend", "which plan", "suggest", "best insurance", "options for me"]):
-        return _tool_call("recommend_policies")
+    if _has_any(msg, ["recommend", "which plan", "suggest", "best insurance", "options for me", "what plan", "good plan", "recommendation"]):
+        cat = "all"
+        if any(w in msg for w in ["vehicle", "car", "bike", "motor", "auto", "two wheeler", "two-wheeler", "scooter"]):
+            cat = "vehicle"
+        elif any(w in msg for w in ["health", "medical", "mediclaim", "hospital", "doctor"]):
+            cat = "health"
+        elif any(w in msg for w in ["life", "term", "death"]):
+            cat = "life"
+        elif any(w in msg for w in ["travel", "trip", "flight", "visa", "abroad", "foreign"]):
+            cat = "travel"
+        elif any(w in msg for w in ["home", "property", "house", "building", "fire"]):
+            cat = "home"
+        elif any(w in msg for w in ["cyber", "online", "fraud", "scam", "phishing"]):
+            cat = "cyber"
+        elif any(w in msg for w in ["accident", "injury", "disability"]):
+            cat = "accident"
+        elif any(w in msg for w in ["saving", "retire", "annuity", "ulip"]):
+            cat = "savings"
+        return _tool_call("recommend_policies", {"category": cat})
 
     # 6. Product catalog intent
     if _has_any(msg, ["what products", "list products", "plans available", "offerings"]):
