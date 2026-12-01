@@ -33,6 +33,7 @@ interface PolicyHubProps {
   onBackToChat: () => void;
   onAskAi: (prompt: string) => void;
   onOpenFileClaimModal: () => void;
+  onOpenBuyPolicyModal: (product?: CatalogProduct) => void;
 }
 
 export const PolicyHub: React.FC<PolicyHubProps> = ({
@@ -44,16 +45,61 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
   onBackToChat,
   onAskAi,
   onOpenFileClaimModal,
+  onOpenBuyPolicyModal,
 }) => {
   const [activeTab, setActiveTab] = useState<'policies' | 'claims' | 'catalog'>(initialTab);
   const [catalogFilter, setCatalogFilter] = useState<string>('all');
   const [searchCatalog, setSearchCatalog] = useState('');
 
+  React.useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
   // Calculations for summary KPI strip
   const totalCoverage = policies.reduce((acc, p) => acc + p.sum_insured, 0);
   const totalPremium = policies.reduce((acc, p) => acc + p.premium_annual, 0);
-  const totalClaimsSettled = claims.filter(c => c.status === 'paid').reduce((acc, c) => acc + (c.approved_amount || 0), 0);
+  const paidClaims = claims.filter(c => c.status === 'paid');
+  const totalClaimsSettled = paidClaims.reduce((acc, c) => acc + (c.approved_amount || 0), 0);
   const pendingClaimsCount = claims.filter(c => c.status === 'submitted' || c.status === 'under_review').length;
+
+  const formatInr = (val: number) =>
+    Number.isInteger(val)
+      ? val.toLocaleString('en-IN')
+      : val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const formatProtectionHeadline = (amount: number) => {
+    if (amount <= 0) return '₹0';
+    if (amount >= 10000000) return `₹${(amount / 10000000).toFixed(2)} Cr`;
+    if (amount >= 100000) return `₹${(amount / 100000).toFixed(1)} Lakh`;
+    return `₹${formatInr(amount)}`;
+  };
+
+  // Compute earliest upcoming renewal from user's actual policies
+  const nextRenewalInfo = React.useMemo(() => {
+    const dated = policies
+      .map((p) => ({
+        policy: p,
+        dt: p.renewal_date ? new Date(`${p.renewal_date}T00:00:00`) : null,
+      }))
+      .filter((x): x is { policy: PurchasedPolicy; dt: Date } => x.dt !== null && !Number.isNaN(x.dt.getTime()))
+      .sort((a, b) => a.dt.getTime() - b.dt.getTime());
+
+    if (dated.length === 0) return null;
+    const { policy, dt } = dated[0];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const daysLeft = Math.ceil((dt.getTime() - today.getTime()) / 86400000);
+    const dateLabel = dt.toLocaleDateString('en-US', {
+      month: 'short',
+      day: '2-digit',
+      year: 'numeric',
+    });
+    return {
+      dateLabel,
+      productName: policy.product_name,
+      daysLeft,
+    };
+  }, [policies]);
 
   const getCategoryIcon = (cat: string) => {
     switch (cat) {
@@ -143,11 +189,13 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
               Total Active Protection
             </div>
             <div className="text-xl sm:text-2xl font-bold text-[#111827] dark:text-white mt-1 tabular-nums">
-              ₹{(totalCoverage / 10000000).toFixed(2)} Cr
+              {formatProtectionHeadline(totalCoverage)}
             </div>
             <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1 flex items-center">
-              <ShieldCheck className="w-3.5 h-3.5 mr-1" />
-              <span>Across {policies.length} active policies</span>
+              <ShieldCheck className="w-3.5 h-3.5 mr-1 flex-shrink-0" />
+              <span>
+                Across {policies.length} active {policies.length === 1 ? 'policy' : 'policies'}
+              </span>
             </div>
           </div>
 
@@ -156,11 +204,15 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
               Next Due Renewal
             </div>
             <div className="text-xl sm:text-2xl font-bold text-[#111827] dark:text-white mt-1">
-              Dec 01, 2026
+              {nextRenewalInfo ? nextRenewalInfo.dateLabel : '—'}
             </div>
             <div className="text-[11px] text-amber-600 dark:text-amber-400 font-medium mt-1 flex items-center">
-              <Clock className="w-3.5 h-3.5 mr-1" />
-              <span>Roadwise Car (18 days left)</span>
+              <Clock className="w-3.5 h-3.5 mr-1 flex-shrink-0" />
+              <span className="truncate">
+                {nextRenewalInfo
+                  ? `${nextRenewalInfo.productName} (${nextRenewalInfo.daysLeft >= 0 ? `${nextRenewalInfo.daysLeft} days left` : 'Overdue'})`
+                  : 'No active policies'}
+              </span>
             </div>
           </div>
 
@@ -169,10 +221,10 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
               Annual Premium Outlay
             </div>
             <div className="text-xl sm:text-2xl font-bold text-[#111827] dark:text-white mt-1 tabular-nums">
-              ₹{totalPremium.toLocaleString('en-IN')}
+              ₹{formatInr(totalPremium)}
             </div>
             <div className="text-[11px] text-gray-500 dark:text-gray-400 font-medium mt-1 flex items-center">
-              <CreditCard className="w-3.5 h-3.5 mr-1" />
+              <CreditCard className="w-3.5 h-3.5 mr-1 flex-shrink-0" />
               <span>GST (18%) included</span>
             </div>
           </div>
@@ -182,11 +234,15 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
               Settled Claims Payout
             </div>
             <div className="text-xl sm:text-2xl font-bold text-[#111827] dark:text-white mt-1 tabular-nums">
-              ₹{totalClaimsSettled.toLocaleString('en-IN')}
+              ₹{formatInr(totalClaimsSettled)}
             </div>
             <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1 flex items-center">
-              <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-              <span>100% cashless disbarment</span>
+              <CheckCircle2 className="w-3.5 h-3.5 mr-1 flex-shrink-0" />
+              <span>
+                {paidClaims.length > 0
+                  ? `Across ${paidClaims.length} settled ${paidClaims.length === 1 ? 'claim' : 'claims'}`
+                  : 'No claims settled yet'}
+              </span>
             </div>
           </div>
         </div>
@@ -194,7 +250,7 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
         {/* TAB 1: Purchased Policies */}
         {activeTab === 'policies' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-[#111827] dark:text-white">
                   Active Insurance Policies
@@ -203,8 +259,44 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
                   Comprehensive policy documents, terms, and digital ID cards
                 </p>
               </div>
+
+              <div className="flex items-center space-x-2 self-start sm:self-auto">
+                <button
+                  onClick={() => setActiveTab('catalog')}
+                  className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#111827] hover:bg-gray-50 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-xs font-semibold transition-all"
+                >
+                  Browse Catalog
+                </button>
+                <button
+                  onClick={() => onOpenBuyPolicyModal()}
+                  className="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-sm shadow-brand-500/20 transition-all flex items-center space-x-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Buy New Policy</span>
+                </button>
+              </div>
             </div>
 
+            {policies.length === 0 ? (
+              <div className="rounded-2xl bg-white dark:bg-[#111827] border border-dashed border-gray-300 dark:border-gray-700 p-10 text-center space-y-3">
+                <ShieldCheck className="w-10 h-10 text-brand-500 mx-auto opacity-80" />
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold text-[#111827] dark:text-white">
+                    No active policies yet
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 max-w-md mx-auto">
+                    Get an instant actuarial quote and purchase health, term life, motor, or cyber protection in under 60 seconds.
+                  </p>
+                </div>
+                <button
+                  onClick={() => onOpenBuyPolicyModal()}
+                  className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-sm transition-all"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Buy Your First Policy</span>
+                </button>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {policies.map((policy) => (
                 <div
@@ -244,7 +336,7 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
                       <div className="flex items-center justify-between">
                         <span className="text-gray-500 dark:text-gray-400">Annual Premium</span>
                         <span className="font-semibold text-gray-800 dark:text-gray-200 tabular-nums">
-                          ₹{policy.premium_annual.toLocaleString('en-IN')}
+                          ₹{formatInr(policy.premium_annual)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
@@ -285,6 +377,7 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
                 </div>
               ))}
             </div>
+            )}
           </div>
         )}
 
@@ -310,6 +403,28 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
               </button>
             </div>
 
+            {claims.length === 0 ? (
+              <div className="rounded-2xl bg-white dark:bg-[#111827] border border-dashed border-gray-300 dark:border-gray-700 p-10 text-center space-y-3">
+                <FileText className="w-10 h-10 text-brand-500 mx-auto opacity-80" />
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold text-[#111827] dark:text-white">
+                    No claims filed yet
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 max-w-md mx-auto">
+                    All claims you submit against your active policies will appear here with real-time status tracking.
+                  </p>
+                </div>
+                {policies.length > 0 && (
+                  <button
+                    onClick={onOpenFileClaimModal}
+                    className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-sm transition-all"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>File a New Claim</span>
+                  </button>
+                )}
+              </div>
+            ) : (
             <div className="space-y-4">
               {claims.map((claim) => (
                 <div
@@ -341,7 +456,7 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
                       <div className="text-xs text-gray-400 font-medium">Claim Amount</div>
                       <div className="text-sm font-bold text-[#111827] dark:text-white tabular-nums">
                         ₹{claim.claimed_amount.toLocaleString('en-IN')}
-                        {claim.approved_amount && (
+                        {claim.approved_amount != null && claim.approved_amount > 0 && (
                           <span className="text-emerald-600 dark:text-emerald-400 text-xs font-semibold ml-1.5">
                             (Approved: ₹{claim.approved_amount.toLocaleString('en-IN')})
                           </span>
@@ -385,6 +500,7 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
                 </div>
               ))}
             </div>
+            )}
           </div>
         )}
 
@@ -419,9 +535,11 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
               {[
                 { id: 'all', label: 'All Plans' },
                 { id: 'health', label: 'Health' },
-                { id: 'term_life', label: 'Term Life' },
+                { id: 'term_life', label: 'Term Life & Savings' },
                 { id: 'motor', label: 'Motor' },
-                { id: 'cyber', label: 'Cyber & Property' },
+                { id: 'travel', label: 'Travel' },
+                { id: 'cyber', label: 'Cyber' },
+                { id: 'property', label: 'Property & Accident' },
               ].map(f => (
                 <button
                   key={f.id}
@@ -480,7 +598,7 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-gray-100 dark:border-gray-800/80 mt-4 flex items-center justify-between">
+                  <div className="pt-4 border-t border-gray-100 dark:border-gray-800/80 mt-4 flex items-center justify-between gap-2">
                     <div>
                       <div className="text-[10px] text-gray-400">Starting from</div>
                       <div className="text-sm font-bold text-brand-600 dark:text-emerald-400 tabular-nums">
@@ -488,13 +606,24 @@ export const PolicyHub: React.FC<PolicyHubProps> = ({
                       </div>
                     </div>
 
-                    <button
-                      onClick={() => onAskAi(`Can you analyze the policy coverage, waiting period, and premium quote for ${item.name}?`)}
-                      className="px-3.5 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-sm transition-all flex items-center space-x-1"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Analyze with AI</span>
-                    </button>
+                    <div className="flex items-center space-x-1.5">
+                      <button
+                        onClick={() => onAskAi(`Can you analyze the policy coverage, waiting period, and premium quote for ${item.name}?`)}
+                        title="Analyze with AI"
+                        className="px-2.5 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-semibold transition-all flex items-center space-x-1"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-brand-500" />
+                        <span>Ask AI</span>
+                      </button>
+
+                      <button
+                        onClick={() => onOpenBuyPolicyModal(item)}
+                        className="px-3.5 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-sm shadow-brand-500/20 transition-all flex items-center space-x-1"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Buy Now</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}

@@ -8,6 +8,8 @@ import type {
   RegisterPayload,
   AuthTokens,
   ChatMessage,
+  PolicyQuoteResponse,
+  AdminClaimRecord,
 } from '../types';
 
 // ─── Config ──────────────────────────────────────────────────────────────────
@@ -106,6 +108,13 @@ export async function askVoiceHttpApi(
   conversation_id: number;
   citations: string[];
   tools_executed?: string[];
+  recommendation_card?: {
+    slug: string;
+    name: string;
+    cover: string;
+    premium: string;
+    tag: string;
+  } | null;
 }> {
   const token = getStoredToken();
   const res = await fetch(`${API_BASE_URL}/voice/chat`, {
@@ -117,7 +126,7 @@ export async function askVoiceHttpApi(
     body: JSON.stringify({
       query,
       conversation_id: conversationId,
-      fast_mode: true,
+      fast_mode: false,
     }),
   });
   if (!res.ok) {
@@ -548,6 +557,7 @@ export async function loginApi(
     id: u.id,
     name: u.full_name || u.email.split('@')[0],
     email: u.email,
+    role: u.role || 'user',
     phone: u.phone || '',
     age: u.age || 34,
     city: u.city || '',
@@ -592,6 +602,7 @@ export async function registerApi(
           id: u.id,
           name: u.full_name || payload.full_name,
           email: u.email,
+          role: u.role || 'user',
           phone: u.phone || payload.phone || '+91 98765 43210',
           age: u.age || 30,
           city: u.city || payload.city || 'Bengaluru',
@@ -634,79 +645,212 @@ export async function registerApi(
 // ─── Policies / Claims / Catalog ─────────────────────────────────────────────
 
 export async function fetchUserPoliciesApi(): Promise<PurchasedPolicy[]> {
-  try {
-    if (!hasRealToken()) return INITIAL_POLICIES;
-    const res = await fetch(`${API_BASE_URL}/policies/`, {
-      headers: { Authorization: `Bearer ${getStoredToken()}` },
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) return data as PurchasedPolicy[];
-    }
-  } catch (e) {
-    console.warn('fetchUserPoliciesApi offline fallback', e);
+  if (!hasRealToken()) return [];
+  const res = await fetch(`${API_BASE_URL}/policies/`, {
+    headers: { Authorization: `Bearer ${getStoredToken()}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch policies (HTTP ${res.status})`);
   }
-  return INITIAL_POLICIES;
+  const data = await res.json();
+  return Array.isArray(data) ? (data as PurchasedPolicy[]) : [];
 }
 
 export async function fetchUserClaimsApi(): Promise<ClaimRecord[]> {
-  try {
-    if (!hasRealToken()) return INITIAL_CLAIMS;
-    const res = await fetch(`${API_BASE_URL}/claims/`, {
-      headers: { Authorization: `Bearer ${getStoredToken()}` },
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) return data as ClaimRecord[];
-    }
-  } catch (e) {
-    console.warn('fetchUserClaimsApi offline fallback', e);
+  if (!hasRealToken()) return [];
+  const res = await fetch(`${API_BASE_URL}/claims/`, {
+    headers: { Authorization: `Bearer ${getStoredToken()}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch claims (HTTP ${res.status})`);
   }
-  return INITIAL_CLAIMS;
+  const data = await res.json();
+  return Array.isArray(data) ? (data as ClaimRecord[]) : [];
 }
 
 export async function submitClaimApi(payload: {
   policy_id: number;
   document_name: string;
   amount_requested: number;
-}): Promise<ClaimRecord | null> {
-  try {
-    if (!hasRealToken()) return null;
-    const res = await fetch(`${API_BASE_URL}/claims/`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${getStoredToken()}`,
-      },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) return (await res.json()) as ClaimRecord;
-  } catch (e) {
-    console.warn('submitClaimApi offline fallback', e);
+}): Promise<ClaimRecord> {
+  if (!hasRealToken()) {
+    throw new Error('Authentication required to submit a claim.');
   }
-  return null;
+  const res = await fetch(`${API_BASE_URL}/claims/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getStoredToken()}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.detail || `Failed to submit claim (HTTP ${res.status})`);
+  }
+  return data as ClaimRecord;
+}
+
+function buildLocalQuoteFallback(
+  productSlug: string,
+  sumInsured: number,
+  frequency: string,
+  user: UserProfile,
+  product?: CatalogProduct
+): PolicyQuoteResponse {
+  const age = user.age || 30;
+  const minAge = product?.min_age ?? 18;
+  const maxAge = product?.max_age ?? 65;
+  const minSi = product?.min_sum_insured ?? 100000;
+  const maxSi = product?.max_sum_insured ?? 50000000;
+
+  const reasons: string[] = [];
+  let eligible = true;
+  if (age < minAge) {
+    eligible = false;
+    reasons.push(`Applicant age (${age}) is below minimum entry age (${minAge}).`);
+  } else if (age > maxAge) {
+    eligible = false;
+    reasons.push(`Applicant age (${age}) exceeds maximum entry age (${maxAge}).`);
+  }
+  if (sumInsured < minSi) {
+    eligible = false;
+    reasons.push(`Requested cover (INR ${sumInsured.toLocaleString('en-IN')}) is below minimum allowed.`);
+  } else if (sumInsured > maxSi) {
+    eligible = false;
+    reasons.push(`Requested cover (INR ${sumInsured.toLocaleString('en-IN')}) exceeds maximum allowed.`);
+  }
+  if (eligible) {
+    reasons.push('Applicant meets all eligibility criteria for this policy.');
+  }
+
+  const rates: Record<string, number> = {
+    'anchor-term-life': 1.25,
+    'clearview-health-individual': 14.5,
+    'clearview-family-floater': 22.0,
+    'lifeguard-critical-illness': 8.0,
+    'silverline-senior-health': 38.0,
+    'sentinel-personal-accident': 1.8,
+    'roadwise-private-car': 28.0,
+    'netguard-personal-cyber': 6.5,
+    'roadwise-two-wheeler': 22.0,
+    'keystone-home-shield': 1.6,
+    'wayfarer-international-travel': 3.2,
+  };
+  const baseRate = rates[productSlug] ?? 10.0;
+  const ageFactor =
+    age < 25 ? 0.85 : age <= 35 ? 1.0 : age <= 45 ? 1.35 : age <= 55 ? 1.85 : age <= 65 ? 2.5 : 3.5;
+  const smokerLoading = user.smoker ? 20 : 0;
+  const condLoading = user.existing_conditions?.length > 0 ? 25 : 0;
+
+  const loaded =
+    (sumInsured / 1000) *
+    baseRate *
+    ageFactor *
+    (1 + smokerLoading / 100) *
+    (1 + condLoading / 100);
+  const annualNet = Math.round(loaded * 100) / 100;
+  const gst = Math.round(annualNet * 0.18 * 100) / 100;
+  const totalAnnual = Math.round((annualNet + gst) * 100) / 100;
+  const freqMap: Record<string, number> = {
+    annual: 1.0,
+    'half-yearly': 0.51,
+    quarterly: 0.26,
+    monthly: 0.088,
+  };
+  const instalment = Math.round(totalAnnual * (freqMap[frequency] ?? 1.0) * 100) / 100;
+
+  return {
+    eligibility: {
+      eligible,
+      product_slug: productSlug,
+      product_name: product?.name ?? productSlug,
+      age,
+      reasons,
+    },
+    quote: {
+      product_slug: productSlug,
+      product_name: product?.name ?? productSlug,
+      sum_insured: sumInsured,
+      age,
+      smoker_loading_pct: smokerLoading,
+      condition_loading_pct: condLoading,
+      annual_net_premium: annualNet,
+      gst_18_pct: gst,
+      total_annual_premium: totalAnnual,
+      frequency,
+      instalment_premium: instalment,
+    },
+  };
+}
+
+export async function previewPolicyQuoteApi(
+  productSlug: string,
+  sumInsured: number,
+  frequency: string,
+  user: UserProfile,
+  product?: CatalogProduct
+): Promise<PolicyQuoteResponse> {
+  try {
+    if (hasRealToken()) {
+      const res = await fetch(`${API_BASE_URL}/policies/quote`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getStoredToken()}`,
+        },
+        body: JSON.stringify({
+          product_slug: productSlug,
+          sum_insured: sumInsured,
+          frequency,
+        }),
+      });
+      if (res.ok) {
+        return (await res.json()) as PolicyQuoteResponse;
+      }
+    }
+  } catch (e) {
+    console.warn('previewPolicyQuoteApi offline fallback', e);
+  }
+  return buildLocalQuoteFallback(productSlug, sumInsured, frequency, user, product);
 }
 
 export async function purchasePolicyApi(
   productSlug: string,
   sumInsured: number,
-  frequency: string = 'annual'
+  frequency: string = 'annual',
+  nomineeName?: string,
+  nomineeRelation?: string
 ) {
-  try {
-    if (!hasRealToken()) return null;
-    const res = await fetch(`${API_BASE_URL}/policies/`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${getStoredToken()}`,
-      },
-      body: JSON.stringify({ product_slug: productSlug, sum_insured: sumInsured, frequency }),
-    });
-    if (res.ok) return await res.json();
-  } catch (e) {
-    console.warn('purchasePolicyApi offline fallback', e);
+  if (!hasRealToken()) return null;
+
+  const res = await fetch(`${API_BASE_URL}/policies/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getStoredToken()}`,
+    },
+    body: JSON.stringify({
+      product_slug: productSlug,
+      sum_insured: sumInsured,
+      frequency,
+      nominee_name: nomineeName,
+      nominee_relation: nomineeRelation,
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const reasons = data?.detail?.reasons;
+    const msg =
+      Array.isArray(reasons) && reasons.length > 0
+        ? reasons.join(' ')
+        : typeof data?.detail === 'string'
+        ? data.detail
+        : data?.detail?.message || 'Unable to issue policy. Please check eligibility.';
+    throw new Error(msg);
   }
-  return null;
+  return data;
 }
 
 export async function fetchCatalogProductsApi(): Promise<CatalogProduct[]> {
@@ -720,6 +864,50 @@ export async function fetchCatalogProductsApi(): Promise<CatalogProduct[]> {
     console.warn('fetchCatalogProductsApi offline fallback', e);
   }
   return CATALOG_PRODUCTS;
+}
+
+// ─── Admin Claims Management ─────────────────────────────────────────────────
+
+export async function fetchAdminClaimsApi(): Promise<AdminClaimRecord[]> {
+  if (!hasRealToken()) {
+    throw new Error('Admin authentication required.');
+  }
+  const res = await fetch(`${API_BASE_URL}/admin/claims`, {
+    headers: { Authorization: `Bearer ${getStoredToken()}` },
+  });
+  const data = await res.json().catch(() => []);
+  if (!res.ok) {
+    throw new Error(data?.detail || `Failed to load claims (HTTP ${res.status})`);
+  }
+  return Array.isArray(data) ? (data as AdminClaimRecord[]) : [];
+}
+
+export async function updateAdminClaimStatusApi(
+  claimId: number,
+  status: string,
+  amountApproved?: number | null
+): Promise<AdminClaimRecord> {
+  if (!hasRealToken()) {
+    throw new Error('Admin authentication required.');
+  }
+  const body: Record<string, any> = { status };
+  if (amountApproved !== undefined && amountApproved !== null && !Number.isNaN(amountApproved)) {
+    body.amount_approved = amountApproved;
+  }
+
+  const res = await fetch(`${API_BASE_URL}/admin/claims/${claimId}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getStoredToken()}`,
+    },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.detail || `Failed to update claim #${claimId}`);
+  }
+  return data as AdminClaimRecord;
 }
 
 // ─── Conversations ───────────────────────────────────────────────────────────
@@ -877,7 +1065,20 @@ export async function askAssistantApi(
 // ─── Offline mock replies (used only when there is no real token) ────────────
 
 function mockAssistantReply(query: string): AssistantResult {
-  const qLower = query.toLowerCase();
+  const qLower = query.toLowerCase().trim();
+
+  if (['no', 'no.', 'no thanks', 'no thank you', 'nope', 'nothing', 'nothing else', "that's all", 'im good', "i'm good"].includes(qLower)) {
+    return {
+      reply: `Sounds good! Glad I could help.\n\nBefore you wrap up — based on your profile and our conversation, you might want to check out **Lifeguard Critical Illness Cover**. It pays an instant lump sum upon diagnosis of 36 major illnesses without needing hospital bills.\n\nI've shared a summary card below if you'd like to explore it later. Have a great day!`,
+      recommendation_card: {
+        slug: 'lifeguard-critical-illness',
+        name: 'Lifeguard Critical Illness Cover',
+        cover: '₹10 Lakh',
+        premium: '₹708 / mo',
+        tag: 'Suggested from our chat',
+      },
+    };
+  }
 
   if (qLower.includes('compare') || qLower.includes('health')) {
     return {

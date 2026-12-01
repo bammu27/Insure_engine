@@ -14,6 +14,7 @@ import {
   LogOut,
   FolderLock,
   Search,
+  ClipboardCheck,
 } from 'lucide-react';
 import type { ConversationThread, UserProfile } from '../types';
 
@@ -24,6 +25,7 @@ interface SidebarProps {
   onDeleteThread?: (id: string, e: React.MouseEvent) => void;
   onNewChat: () => void;
   onOpenPolicyHub: (tab?: 'policies' | 'claims' | 'catalog') => void;
+  onOpenAdminClaims?: () => void;
   user: UserProfile;
   activePolicyCount: number;
   darkMode: boolean;
@@ -40,6 +42,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onDeleteThread,
   onNewChat,
   onOpenPolicyHub,
+  onOpenAdminClaims,
   user,
   activePolicyCount,
   darkMode,
@@ -146,6 +149,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             </button>
           </div>
+
+          {/* ADMIN CLAIMS PORTAL BUTTON (Visible for admin accounts) */}
+          {user.role === 'admin' && onOpenAdminClaims && (
+            <button
+              onClick={() => {
+                onOpenAdminClaims();
+                onCloseMobile();
+              }}
+              className="w-full flex items-center justify-between px-3.5 py-2.5 bg-white dark:bg-[#121622] hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 border border-brand-200/80 dark:border-brand-800/40 rounded-xl text-xs font-semibold text-brand-700 dark:text-teal-300 shadow-sm transition-all duration-150 group"
+            >
+              <div className="flex items-center space-x-2.5">
+                <div className="p-1 rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-teal-400">
+                  <ClipboardCheck className="w-3.5 h-3.5" />
+                </div>
+                <span>Admin Claims Console</span>
+              </div>
+              <ChevronRight className="w-3.5 h-3.5 text-brand-500 group-hover:translate-x-0.5 transition-transform" />
+            </button>
+          )}
         </div>
 
         {/* Scrollable Conversation Threads */}
@@ -269,7 +291,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
             <div className="flex items-center space-x-1">
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/50">
-                Tier-1
+                {user.role === 'admin' ? 'Admin' : 'Tier-1'}
               </span>
               {onLogout && (
                 <button

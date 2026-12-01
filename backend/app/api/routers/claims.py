@@ -59,6 +59,10 @@ def list_claims(current_user=Depends(get_current_user), db: Session = Depends(ge
 
         if c.status == "paid":
             adj_note = "Settled via direct NEFT bank transfer. Standard cashless deduction applied for non-medical consumables."
+        elif c.status == "approved":
+            adj_note = "Claim approved by AssureAI Adjudication Desk. Settlement payout queued for bank disbursement."
+        elif c.status == "rejected":
+            adj_note = "Claim rejected during adjudication review. Please check policy exclusions or contact support."
         elif c.status == "under_review":
             adj_note = "Surveyor inspected authorized workshop estimate. Final approval pending invoice clearance."
         else:

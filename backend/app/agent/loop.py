@@ -12,12 +12,151 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
+from app.db.models.user import User
+from app.db.models.product import Product
+from app.db.models.policy import Policy
+from app.rules.calculator import PRODUCT_CONFIGS, DEFAULT_CONFIG, calculate_premium_quote
 from app.agent.tools.registry import execute_tool, TOOL_DEFINITIONS
 from app.agent.memory import get_or_create_conversation, save_message, get_recent_messages
 from app.agent.llm import check_ollama_alive, call_ollama_chat, fallback_intent_agent
 
 MAX_TOOL_STEPS = 4
-CLOSING_LINE = "Is there anything else I can help with?"
+CLOSING_LINE = "Feel free to reach out anytime if you'd like to explore another policy or question!"
+
+
+def _is_conversational_no(text: str) -> bool:
+    """Detect polite decline / wrap-up responses like 'no', 'no thanks', 'nothing else', 'nope'."""
+    cleaned = re.sub(r"[.!?,]+$", "", (text or "").lower().strip())
+    if not cleaned:
+        return False
+    exact_phrases = {
+        "no", "nope", "nah", "na", "nothing", "nothing else", "no thanks", "no thank you",
+        "thank you no", "thanks no", "that's all", "thats all", "that is all",
+        "all good", "i'm good", "im good", "no i'm good", "no im good", "i am good",
+        "no more", "no more questions", "not right now", "not now", "none",
+    }
+    if cleaned in exact_phrases:
+        return True
+    if len(cleaned.split()) <= 5 and re.match(r"^(?:no|nope|nah|nothing)\b", cleaned):
+        # Avoid false positives on domain phrases like "no claim bonus" or "no waiting period"
+        if not any(k in cleaned for k in ("claim", "waiting", "room", "deductible", "copay", "limit")):
+            return True
+    return False
+
+
+def _format_inr_compact(amount: float) -> str:
+    if amount >= 10_000_000:
+        cr = amount / 10_000_000
+        return f"₹{int(cr) if cr.is_integer() else f'{cr:.2f}'} Cr"
+    if amount >= 100_000:
+        lakh = amount / 100_000
+        return f"₹{int(lakh) if lakh.is_integer() else f'{lakh:.1f}'} Lakh"
+    return f"₹{amount:,.0f}"
+
+
+def _build_conversation_recommendation(
+    db: Session,
+    user_id: int,
+    recent_history: list[dict[str, Any]],
+) -> tuple[str, dict[str, Any] | None]:
+    """Infer context from conversation history and recommend a tailored policy + UI card."""
+    user = db.query(User).filter(User.id == user_id).first()
+    owned_slugs = set()
+    if user:
+        owned_slugs = {p.product.slug for p in user.policies if p.product}
+
+    convo_text = " ".join(
+        (h.get("content") or "").lower()
+        for h in recent_history[:-1]  # exclude the final "no"
+        if h.get("role") in ("user", "assistant")
+    )
+
+    topic_label = "your protection portfolio"
+    candidates: list[tuple[str, str]] = []
+
+    if any(k in convo_text for k in ("car", "vehicle", "motor", "bike", "scooter", "garage", "roadwise", "bumper")):
+        topic_label = "your vehicle protection"
+        candidates = [
+            ("roadwise-two-wheeler", "Complements your motor cover for two-wheelers with ₹15 Lakh PA cover and digital claims."),
+            ("roadwise-private-car", "Comprehensive bumper-to-bumper car protection with cashless repairs at 5,000+ garages."),
+            ("sentinel-personal-accident", "Pairs well with motor cover by providing 24x7 worldwide personal accident disability protection."),
+        ]
+    elif any(k in convo_text for k in ("health", "hospital", "medical", "cataract", "pre-existing", "clearview", "illness", "maternity", "deductible")):
+        topic_label = "the health coverage we discussed"
+        candidates = [
+            ("lifeguard-critical-illness", "Pays an instant lump sum on diagnosis of 36 critical illnesses with no hospital bills needed."),
+            ("clearview-family-floater", "Covers your entire family under one umbrella with unlimited 100% sum-insured restoration."),
+            ("clearview-health-individual", "Zero room-rent caps and cashless treatment at 10,000+ partner hospitals."),
+        ]
+    elif any(k in convo_text for k in ("life", "term", "anchor", "family", "nominee", "child", "education", "retire", "ulip")):
+        topic_label = "your family's long-term financial security"
+        candidates = [
+            ("lifeguard-critical-illness", "Adds an immediate lump-sum payout shield against 36 major illnesses alongside life cover."),
+            ("brightpath-child-education", "Guarantees milestone payouts for higher education with automatic premium waiver."),
+            ("anchor-term-life", "Pure ₹1 Cr+ financial protection with terminal illness cover and Section 80C tax benefits."),
+        ]
+    elif any(k in convo_text for k in ("travel", "flight", "abroad", "visa", "wayfarer")):
+        topic_label = "your upcoming travel plans"
+        candidates = [
+            ("wayfarer-international-travel", "Worldwide cashless medical emergency, flight delay, and baggage loss protection."),
+            ("sentinel-personal-accident", "24x7 global accidental death and disability cover across every trip."),
+        ]
+    elif any(k in convo_text for k in ("cyber", "upi", "phishing", "scam", "fraud", "online")):
+        topic_label = "digital and financial safety"
+        candidates = [
+            ("netguard-personal-cyber", "Protects against UPI/bank phishing, identity theft, malware, and legal defense costs."),
+        ]
+    elif any(k in convo_text for k in ("home", "house", "property", "fire", "flood", "keystone")):
+        topic_label = "your home & asset protection"
+        candidates = [
+            ("keystone-home-shield", "Complete structure and contents protection against fire, floods, earthquakes, and burglary."),
+        ]
+    else:
+        topic_label = "rounding out your coverage"
+        candidates = [
+            ("lifeguard-critical-illness", "Pays an instant lump sum on diagnosis of 36 major illnesses—great alongside standard health cover."),
+            ("netguard-personal-cyber", "Affordable shield against UPI frauds, banking phishing, and identity theft."),
+            ("clearview-family-floater", "Comprehensive family health umbrella with unlimited restoration and maternity cover."),
+            ("anchor-term-life", "High-value pure term protection securing your family's financial future."),
+        ]
+
+    # Prefer a product the user doesn't already own
+    chosen_slug, chosen_reason = candidates[0]
+    for slug, reason in candidates:
+        if slug not in owned_slugs:
+            chosen_slug, chosen_reason = slug, reason
+            break
+
+    product = db.query(Product).filter(Product.slug == chosen_slug).first()
+    cfg = PRODUCT_CONFIGS.get(chosen_slug, DEFAULT_CONFIG)
+    prod_name = product.name if product else cfg["name"]
+    default_si = cfg.get("default_sum_insured", cfg["min_sum_insured"])
+
+    age = (user.age if user and user.age else 30)
+    quote = calculate_premium_quote(
+        product_slug=chosen_slug,
+        sum_insured=default_si,
+        age=age,
+        smoker=bool(user.smoker) if user else False,
+        has_conditions=bool(user and user.existing_conditions),
+        frequency="monthly",
+    )
+    monthly_est = int(round(quote["instalment_premium"]))
+
+    card = {
+        "slug": chosen_slug,
+        "name": prod_name,
+        "cover": _format_inr_compact(default_si),
+        "premium": f"₹{monthly_est:,} / mo",
+        "tag": "Suggested from our chat",
+    }
+
+    reply = (
+        f"Sounds good! I'm glad I could help.\n\n"
+        f"Before you wrap up — based on {topic_label}, you might want to check out **{prod_name}**: {chosen_reason}\n\n"
+        f"I've shared a quick summary card below if you'd like to explore it later. Have a wonderful day!"
+    )
+    return reply, card
 
 
 def to_spoken_text(text: str) -> str:
@@ -267,7 +406,7 @@ def build_user_context(db: Session, user_id: int) -> dict[str, Any]:
     return context
 
 
-def clean_and_polish_response(text: str) -> str:
+def clean_and_polish_response(text: str, skip_closing: bool = False) -> str:
     """Clean up robotic filler, redundant self-prompts, and repetitive closing lines."""
     if not text:
         return text
@@ -292,12 +431,12 @@ def clean_and_polish_response(text: str) -> str:
     for p in redundant_questions:
         text = re.sub(p, "", text, flags=re.IGNORECASE)
 
-    # 3. Clean up and deduplicate closing lines
-    closing = "Is there anything else I can help with?"
-    text = re.sub(r"(?:\s*" + re.escape(closing) + r"\s*)+$", "", text, flags=re.IGNORECASE).strip()
+    # 3. Clean up and deduplicate stiff closing lines
+    for stiff in ("Is there anything else I can help with?", CLOSING_LINE):
+        text = re.sub(r"(?:\s*" + re.escape(stiff) + r"\s*)+$", "", text, flags=re.IGNORECASE).strip()
 
-    if not text.endswith(closing) and not text.endswith("?"):
-        text += f"\n\n{closing}"
+    if not skip_closing and not text.endswith("?") and not text.endswith("!"):
+        text += "\n\nLet me know if you'd like me to break down any clause, check another policy, or help with anything else."
 
     return text.strip()
 
@@ -305,7 +444,7 @@ def clean_and_polish_response(text: str) -> str:
 def build_system_prompt(account_context: dict[str, Any]) -> str:
     """System prompt with live account data embedded and executive formatting rules."""
     return (
-        "You are AssureAI's dedicated AI Concierge. Communicate warmly, professionally, and authoritatively.\n\n"
+        "You are AssureAI's dedicated AI Concierge. Communicate warmly, conversationally, and authoritatively—like a thoughtful human advisor, never robotic.\n\n"
         "Persona & Writing Guidelines:\n"
         "1. Direct & Warm Tone: Never use robotic phrases like 'According to the current account data', 'According to my records', or 'Sure, I can provide you with...'. Start directly with the answer.\n"
         "2. No Redundant Self-Prompts: When you have already retrieved and presented claim details, NEVER ask 'Would you like me to check the status now?'. The details are already shown! Instead, explain the current status meaning or constructive next steps.\n"
@@ -315,7 +454,7 @@ def build_system_prompt(account_context: dict[str, Any]) -> str:
         "   - If status is 'Paid' or 'Approved': State the settlement amount and payment confirmation.\n"
         "4. Formatting: Use clean markdown bullet points, bold labels (e.g. **Status:**, **Amount:**), and rupee figures (₹).\n"
         "5. Category-Specific Recommendations: When recommending policies, STRICTLY match the user's requested category. For vehicle/motor/car requests, ONLY recommend vehicle insurance products (Roadwise Private Car Comprehensive, Roadwise Two-Wheeler Package) or vehicle add-on riders. NEVER suggest life, health, or child education policies for vehicle queries.\n"
-        f"6. End with a single polite closing line: '{CLOSING_LINE}'\n\n"
+        "6. Natural Follow-up: Never end every message with the exact same repetitive phrase 'Is there anything else I can help with?'. Instead, ask a brief, natural, context-relevant follow-up (or wrap up warmly if none is needed).\n\n"
         "CURRENT ACCOUNT DATA (JSON):\n"
         f"{json.dumps(account_context, default=str)}"
     )
@@ -391,9 +530,19 @@ def run_agent_query(
         final_answer = ""
         citations: list[str] = []
         spoken_parts: list[str] = []
+        recommendation_card: dict[str, Any] | None = None
+        skip_closing = False
+
+        # 3b. Conversational 'no' / wrap-up -> recommend tailored policy card based on chat context
+        if _is_conversational_no(query):
+            final_answer, recommendation_card = _build_conversation_recommendation(
+                db, user_id, recent_history
+            )
+            skip_closing = True
+            spoken_parts.append(final_answer)
 
         # 4. Check if fast_mode is requested or local Ollama is active
-        use_ollama = (not fast_mode) and check_ollama_alive()
+        use_ollama = (not final_answer) and (not fast_mode) and check_ollama_alive()
 
         if use_ollama:
             # Live account data goes into the prompt on every request
@@ -484,7 +633,27 @@ def run_agent_query(
                 final_answer += CLOSING_LINE
 
         # 5. Clean, format, and polish response
-        final_answer = clean_and_polish_response(final_answer)
+        final_answer = clean_and_polish_response(final_answer, skip_closing=skip_closing)
+
+        # If a recommendation tool ran, attach a recommendation_card for the top match
+        if recommendation_card is None:
+            for log in tool_logs:
+                if log.get("tool") == "recommend_policies":
+                    recos = log.get("result", {}).get("recommendations", [])
+                    if recos:
+                        top_slug = recos[0].get("product_slug", "")
+                        cfg = PRODUCT_CONFIGS.get(top_slug)
+                        if cfg:
+                            default_si = cfg.get("default_sum_insured", cfg["min_sum_insured"])
+                            q = calculate_premium_quote(top_slug, default_si, 30, frequency="monthly")
+                            recommendation_card = {
+                                "slug": top_slug,
+                                "name": recos[0].get("product_name", cfg["name"]),
+                                "cover": _format_inr_compact(default_si),
+                                "premium": f"₹{int(round(q['instalment_premium'])):,} / mo",
+                                "tag": "Recommended for you",
+                            }
+                            break
 
         # 6. Persist assistant response to SQLite
         save_message(db, conversation_id=conversation.id, role="assistant", content=final_answer)
@@ -498,6 +667,7 @@ def run_agent_query(
             "conversation_id": conversation.id,
             "tool_executions": tool_logs,
             "citations": list(set(citations)),
+            "recommendation_card": recommendation_card,
         }
 
     finally:

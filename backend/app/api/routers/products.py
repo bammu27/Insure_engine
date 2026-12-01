@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.db.models.product import Product
+from app.rules.calculator import PRODUCT_CONFIGS, DEFAULT_CONFIG
 
 router = APIRouter()
 
@@ -120,16 +121,70 @@ PRODUCT_METADATA: dict[str, dict] = {
         "category_label": "Travel",
         "min_age": 1,
         "max_age": 85,
-        "sum_insured_range": "$50,000 to $500,000",
+        "sum_insured_range": "₹5 Lakh to ₹2.5 Crore",
         "starting_monthly_inr": 350,
         "headline_benefit": "Seamless worldwide cashless hospitalization, flight delay, and baggage loss protection.",
         "features": ["Schengen visa compliant", "Emergency medical evacuation", "Passport loss reimbursement"],
+    },
+    "brightpath-child-education": {
+        "category": "term_life",
+        "category_label": "Child Plan",
+        "min_age": 21,
+        "max_age": 55,
+        "sum_insured_range": "₹5 Lakh to ₹2.5 Crore",
+        "starting_monthly_inr": 950,
+        "headline_benefit": "Guaranteed milestone payouts for higher education with automatic waiver of future premiums.",
+        "features": ["Milestone payouts at ages 18-22", "Premium waiver on parent demise", "Guaranteed loyalty additions"],
+    },
+    "evergreen-savings-endowment": {
+        "category": "term_life",
+        "category_label": "Savings",
+        "min_age": 18,
+        "max_age": 60,
+        "sum_insured_range": "₹5 Lakh to ₹2 Crore",
+        "starting_monthly_inr": 1100,
+        "headline_benefit": "Disciplined long-term wealth creation backed by guaranteed maturity corpus and life cover.",
+        "features": ["Guaranteed maturity lump sum", "Annual reversionary bonuses", "Loan facility after 2 years"],
+    },
+    "harvest-shield-crop": {
+        "category": "property",
+        "category_label": "Crop Cover",
+        "min_age": 18,
+        "max_age": 75,
+        "sum_insured_range": "₹50,000 to ₹25 Lakh",
+        "starting_monthly_inr": 250,
+        "headline_benefit": "Comprehensive yield protection against drought, unseasonal hail, floods, and pest outbreaks.",
+        "features": ["Satellite weather-index trigger", "Pre-sowing & post-harvest cover", "Fast direct bank payout"],
+    },
+    "horizon-retirement-annuity": {
+        "category": "term_life",
+        "category_label": "Retirement",
+        "min_age": 25,
+        "max_age": 70,
+        "sum_insured_range": "₹10 Lakh to ₹5 Crore",
+        "starting_monthly_inr": 1600,
+        "headline_benefit": "Guaranteed lifelong monthly pension with return of purchase price option for your spouse.",
+        "features": ["Lifelong guaranteed annuity rate", "Joint-life spouse pension", "Immediate or deferred payout"],
+    },
+    "summit-wealth-builder-ulip": {
+        "category": "term_life",
+        "category_label": "ULIP Wealth",
+        "min_age": 18,
+        "max_age": 60,
+        "sum_insured_range": "₹5 Lakh to ₹3 Crore",
+        "starting_monthly_inr": 1500,
+        "headline_benefit": "Market-linked wealth growth combined with life protection and zero allocation charges.",
+        "features": ["Free unlimited fund switches", "Tax-free maturity under Sec 10(10D)", "Wealth boosters every 5 years"],
     },
 }
 
 
 def _enrich_product(p: Product) -> dict:
     meta = PRODUCT_METADATA.get(p.slug, {})
+    cfg = PRODUCT_CONFIGS.get(p.slug, DEFAULT_CONFIG)
+    min_si = cfg["min_sum_insured"]
+    max_si = cfg["max_sum_insured"]
+    default_si = cfg.get("default_sum_insured", min(max(min_si * 2, min_si), max_si))
     return {
         "id": p.id,
         "slug": p.slug,
@@ -137,8 +192,11 @@ def _enrich_product(p: Product) -> dict:
         "description": p.description or meta.get("headline_benefit", ""),
         "category": meta.get("category", "property"),
         "category_label": meta.get("category_label", "General Insurance"),
-        "min_age": meta.get("min_age", 18),
-        "max_age": meta.get("max_age", 70),
+        "min_age": meta.get("min_age", cfg["min_age"]),
+        "max_age": meta.get("max_age", cfg["max_age"]),
+        "min_sum_insured": min_si,
+        "max_sum_insured": max_si,
+        "default_sum_insured": default_si,
         "sum_insured_range": meta.get("sum_insured_range", "Custom Sum Insured"),
         "starting_monthly_inr": meta.get("starting_monthly_inr", 499),
         "headline_benefit": meta.get("headline_benefit", p.description or "Comprehensive insurance coverage."),

@@ -62,6 +62,7 @@ class VoiceChatResponse(BaseModel):
     conversation_id: int
     citations: list[str] = []
     tools_executed: list[str] = []
+    recommendation_card: Optional[dict] = None
 
 
 @router.post("/tts")
@@ -136,6 +137,7 @@ def voice_chat_http(
         conversation_id=result.get("conversation_id", 0),
         citations=result.get("citations", []),
         tools_executed=tools_list,
+        recommendation_card=result.get("recommendation_card"),
     )
 
 
@@ -263,13 +265,13 @@ async def voice_websocket_endpoint(ws: WebSocket):
             }))
             await ws.send_text(json.dumps({"type": "state", "state": "thinking"}))
 
-            # 3. Run insurance AI agent with fast_mode=True for instantaneous 50ms voice turn
+            # 3. Run full insurance AI agent (LLM + tools + RAG + conversation memory)
             result = await asyncio.to_thread(
                 run_agent_query,
                 clean_text,
                 user_id=user_id,
                 conversation_id=conversation_id,
-                fast_mode=True,
+                fast_mode=False,
             )
 
             if result.get("conversation_id"):
@@ -294,6 +296,7 @@ async def voice_websocket_endpoint(ws: WebSocket):
                 "spoken_text": spoken_text,
                 "conversation_id": conversation_id,
                 "citations": result.get("citations", []),
+                "recommendation_card": result.get("recommendation_card"),
             }))
 
             # 5. Synthesize speech audio in thread pool

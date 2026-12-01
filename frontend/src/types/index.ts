@@ -6,6 +6,7 @@ export interface UserProfile {
   id: number;
   name: string;
   email: string;
+  role?: 'user' | 'admin' | string;
   phone: string;
   age: number;
   city: string;
@@ -76,11 +77,61 @@ export interface CatalogProduct {
   category_label: string;
   min_age: number;
   max_age: number;
+  min_sum_insured?: number;
+  max_sum_insured?: number;
+  default_sum_insured?: number;
   sum_insured_range: string;
   starting_monthly_inr: number;
   headline_benefit: string;
   features: string[];
   popular?: boolean;
+}
+
+export interface PolicyEligibilityResult {
+  eligible: boolean;
+  product_slug: string;
+  product_name: string;
+  age: number;
+  reasons: string[];
+}
+
+export interface PolicyQuoteBreakdown {
+  product_slug: string;
+  product_name: string;
+  sum_insured: number;
+  age: number;
+  smoker_loading_pct: number;
+  condition_loading_pct: number;
+  annual_net_premium: number;
+  gst_18_pct: number;
+  total_annual_premium: number;
+  frequency: string;
+  instalment_premium: number;
+}
+
+export interface PolicyQuoteResponse {
+  eligibility: PolicyEligibilityResult;
+  quote: PolicyQuoteBreakdown;
+}
+
+export interface AdminClaimRecord {
+  id: number;
+  claim_number: string;
+  policy_id: number;
+  policy_number: string;
+  product_name: string;
+  product_slug: string;
+  sum_insured: number;
+  user_id: number | null;
+  user_name: string;
+  user_email: string;
+  user_phone: string;
+  document_name: string;
+  amount_requested: number;
+  amount_approved: number | null;
+  status: 'submitted' | 'under_review' | 'approved' | 'paid' | 'rejected';
+  created_at: string | null;
+  updated_at?: string | null;
 }
 
 export interface ChatMessage {

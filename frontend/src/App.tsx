@@ -6,11 +6,11 @@ import { ChatView } from './components/ChatView';
 import { VoiceOverlay } from './components/VoiceOverlay';
 import { PolicyHub } from './components/PolicyHub';
 import { FileClaimModal } from './components/FileClaimModal';
+import { BuyPolicyModal } from './components/BuyPolicyModal';
+import { AdminClaimsPanel } from './components/AdminClaimsPanel';
 import { AuthModal } from './components/AuthModal';
 import {
   INITIAL_USER,
-  INITIAL_POLICIES,
-  INITIAL_CLAIMS,
   CATALOG_PRODUCTS,
   INITIAL_THREADS,
   askAssistantApi,
@@ -26,7 +26,14 @@ import {
   fetchConversationHistoryApi,
   deleteConversationApi,
 } from './services/api';
-import type { ChatMessage, ConversationThread, ClaimRecord, UserProfile } from './types';
+import type {
+  ChatMessage,
+  ConversationThread,
+  ClaimRecord,
+  UserProfile,
+  CatalogProduct,
+  PurchasedPolicy,
+} from './types';
 
 export function App() {
   // ── Auth State ──────────────────────────────────────────────────────────────
@@ -36,16 +43,18 @@ export function App() {
   const [authInitialized, setAuthInitialized] = useState<boolean>(false);
 
   // ── UI State ─────────────────────────────────────────────────────────────────
-  const [activeView, setActiveView] = useState<'chat' | 'policy_hub'>('chat');
+  const [activeView, setActiveView] = useState<'chat' | 'policy_hub' | 'admin'>('chat');
   const [activeHubTab, setActiveHubTab] = useState<'policies' | 'claims' | 'catalog'>('policies');
   const [isVoiceOpen, setIsVoiceOpen] = useState(false);
   const [isClaimModalOpen, setIsClaimModalOpen] = useState(false);
+  const [isBuyPolicyModalOpen, setIsBuyPolicyModalOpen] = useState(false);
+  const [selectedBuyProduct, setSelectedBuyProduct] = useState<CatalogProduct | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
 
   // ── Data State ────────────────────────────────────────────────────────────────
-  const [policies, setPolicies] = useState(INITIAL_POLICIES);
-  const [claims, setClaims] = useState(INITIAL_CLAIMS);
+  const [policies, setPolicies] = useState<PurchasedPolicy[]>([]);
+  const [claims, setClaims] = useState<ClaimRecord[]>([]);
   const [catalog, setCatalog] = useState(CATALOG_PRODUCTS);
   const [threads, setThreads] = useState<ConversationThread[]>(INITIAL_THREADS);
   const [activeThreadId, setActiveThreadId] = useState<string | null>('thread-1');
@@ -95,6 +104,7 @@ export function App() {
             id: u.id,
             name: u.full_name || u.email.split('@')[0],
             email: u.email,
+            role: u.role || 'user',
             phone: u.phone || '+91 98765 43210',
             age: u.age || 30,
             city: u.city || 'Mumbai',
@@ -106,6 +116,9 @@ export function App() {
           };
           setAuthUser(profile);
           setIsAuthenticated(true);
+          if (profile.role === 'admin') {
+            setActiveView('admin');
+          }
           loadUserData();
         })
         .catch(() => {
@@ -150,6 +163,7 @@ export function App() {
     setAuthUser(profile);
     setIsAuthenticated(true);
     setShowAuthModal(false);
+    setActiveView(profile.role === 'admin' ? 'admin' : 'chat');
     loadUserData();
   }, [loadUserData]);
 
@@ -158,7 +172,9 @@ export function App() {
     setAuthUser(null);
     setIsAuthenticated(false);
     setShowAuthModal(true);
-    // Reset conversation state
+    // Reset user/session state
+    setPolicies([]);
+    setClaims([]);
     setThreads(INITIAL_THREADS);
     setActiveThreadId('thread-1');
     setActiveView('chat');
@@ -286,6 +302,32 @@ export function App() {
   const handleOpenPolicyHub = (tab: 'policies' | 'claims' | 'catalog' = 'policies') => {
     setActiveHubTab(tab);
     setActiveView('policy_hub');
+    // Always sync fresh policies & claims from database
+    Promise.all([fetchUserPoliciesApi(), fetchUserClaimsApi()])
+      .then(([pols, clms]) => {
+        setPolicies(pols);
+        setClaims(clms);
+      })
+      .catch((e) => console.warn('PolicyHub DB sync error:', e));
+  };
+
+  const handleOpenBuyPolicyModal = (product?: CatalogProduct) => {
+    setSelectedBuyProduct(product || null);
+    setIsBuyPolicyModalOpen(true);
+  };
+
+  const handlePurchaseSuccess = async (newPolicy: PurchasedPolicy) => {
+    setPolicies((prev) => [newPolicy, ...prev]);
+    try {
+      const updatedPolicies = await fetchUserPoliciesApi();
+      if (updatedPolicies && updatedPolicies.length > 0) {
+        setPolicies(updatedPolicies);
+      }
+    } catch {
+      // Keep optimistic policy in offline demo mode
+    }
+    setActiveHubTab('policies');
+    setActiveView('policy_hub');
   };
 
   const handleAskAiAboutPolicy = (prompt: string) => {
@@ -296,28 +338,14 @@ export function App() {
   const handleFileNewClaim = async (
     newClaim: Omit<ClaimRecord, 'id' | 'claim_number' | 'filed_date' | 'status'>
   ) => {
-    // 1. Submit to real backend
-    const saved = await submitClaimApi({
+    await submitClaimApi({
       policy_id: newClaim.policy_id,
       document_name: newClaim.document_name,
       amount_requested: newClaim.claimed_amount,
     });
-
-    if (saved) {
-      // Reload claims from backend
-      const updatedClaims = await fetchUserClaimsApi();
-      setClaims(updatedClaims);
-    } else {
-      // Graceful offline fallback
-      const createdClaim: ClaimRecord = {
-        ...newClaim,
-        id: Date.now(),
-        claim_number: `CLM-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-        filed_date: new Date().toISOString().split('T')[0],
-        status: 'submitted',
-      };
-      setClaims([createdClaim, ...claims]);
-    }
+    // Reload real claims directly from database
+    const updatedClaims = await fetchUserClaimsApi();
+    setClaims(updatedClaims);
   };
 
   // ── Splash / init guard ───────────────────────────────────────────────────────
@@ -364,6 +392,7 @@ export function App() {
             onDeleteThread={handleDeleteThread}
             onNewChat={handleNewChat}
             onOpenPolicyHub={handleOpenPolicyHub}
+            onOpenAdminClaims={() => setActiveView('admin')}
             user={user}
             activePolicyCount={policies.length}
             darkMode={darkMode}
@@ -379,6 +408,8 @@ export function App() {
               onToggleMobileSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
               onOpenVoiceMode={() => setIsVoiceOpen(true)}
               onOpenPolicyHub={handleOpenPolicyHub}
+              onOpenAdminClaims={() => setActiveView('admin')}
+              onBackToChat={() => setActiveView('chat')}
               activeView={activeView}
               activePolicyCount={policies.length}
               darkMode={darkMode}
@@ -397,6 +428,18 @@ export function App() {
                   user={user}
                   isLoading={isLoading}
                 />
+              ) : activeView === 'admin' && user.role === 'admin' ? (
+                <AdminClaimsPanel
+                  onBackToChat={() => setActiveView('chat')}
+                  onClaimUpdated={async () => {
+                    try {
+                      const updated = await fetchUserClaimsApi();
+                      setClaims(updated);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                />
               ) : (
                 <PolicyHub
                   initialTab={activeHubTab}
@@ -407,6 +450,7 @@ export function App() {
                   onBackToChat={() => setActiveView('chat')}
                   onAskAi={handleAskAiAboutPolicy}
                   onOpenFileClaimModal={() => setIsClaimModalOpen(true)}
+                  onOpenBuyPolicyModal={handleOpenBuyPolicyModal}
                 />
               )}
             </main>
@@ -429,6 +473,16 @@ export function App() {
             onClose={() => setIsClaimModalOpen(false)}
             policies={policies}
             onSubmitClaim={handleFileNewClaim}
+          />
+
+          {/* Buy Policy Modal */}
+          <BuyPolicyModal
+            isOpen={isBuyPolicyModalOpen}
+            onClose={() => setIsBuyPolicyModalOpen(false)}
+            catalog={catalog}
+            initialProduct={selectedBuyProduct}
+            user={user}
+            onPurchaseSuccess={handlePurchaseSuccess}
           />
         </div>
       )}

@@ -163,75 +163,39 @@ def fallback_intent_agent(
     if is_claim_query and not is_filing_new:
         return _tool_call("get_my_claims")
 
-    # 2. Specific policy coverage questions:
-    # A) Vehicle / Car insurance coverage
+    # 2. Specific policy coverage questions -> ground in real RAG policy documents
     if any(p in msg for p in [
         "what does my car", "what does my vehicle", "car policy cover", "vehicle policy cover",
         "car insurance cover", "vehicle coverage", "tell me about my private car",
         "my private car policy coverage", "private car coverage", "car coverage", "motor coverage"
     ]):
-        return {
-            "content": (
-                "Under your active **Roadwise Private Car Comprehensive** policy (Policy #8, Sum Insured: ₹6,50,000):\n\n"
-                "- **Own Damage Protection:** Covers loss or accidental damage to your vehicle from collisions, overturning, fire, lightning, burglary, riots, and natural catastrophes (floods, storms, earthquakes).\n"
-                "- **Third-Party Liability:** Unlimited statutory protection against third-party death or bodily injury, plus property damage liability up to ₹7,50,000 as per IRDAI guidelines.\n"
-                "- **Personal Accident Cover:** Mandatory ₹15,00,000 cover for the owner-driver in case of accidental death or permanent total disability.\n"
-                "- **Cashless Garage Network:** Access to 5,000+ authorized cashless service centers nationwide.\n"
-                "- **Available Add-ons:** Zero Depreciation, 24x7 Roadside Assistance, and Engine Protector.\n\n"
-                "*Note: Compulsory deductible of ₹1,500 applies per accidental claim.*"
-            )
-        }
+        return _tool_call(
+            "search_policy_docs",
+            {"query": user_message, "product_slug": "roadwise-private-car"},
+        )
 
-    # B) Term Life insurance coverage
     if any(p in msg for p in [
         "what does my life", "term life cover", "life policy cover", "life insurance cover",
         "anchor term cover", "tell me about my life policy", "my term life coverage", "life coverage"
     ]):
-        return {
-            "content": (
-                "Under your active **Anchor Term Life Plan** (Policy #6, Sum Insured: ₹1,00,00,000):\n\n"
-                "- **Pure Life Death Benefit:** Guaranteed 100% sum insured lump-sum payment of ₹1 Crore to your registered nominees upon death of the life assured.\n"
-                "- **Terminal Illness Payout:** Accelerated lump-sum payout of 50% of the sum insured upon certified medical diagnosis of a terminal illness.\n"
-                "- **Accidental Death Benefit Rider:** Additional ₹50,00,000 payout if demise occurs due to an accidental mishap.\n"
-                "- **Tax Exemptions:** Eligible for annual premium deductions under Section 80C and tax-free payouts under Section 10(10D)."
-            )
-        }
+        return _tool_call(
+            "search_policy_docs",
+            {"query": user_message, "product_slug": "anchor-term-life"},
+        )
 
-    # C) Health insurance coverage
     if any(w in msg for w in ["what does my health", "health policy cover", "health cover", "health coverage", "health plan cover"]):
-        return {
-            "content": (
-                "Under your **Clearview Health Individual** policy (Policy #7, Sum Insured: ₹15,00,000):\n\n"
-                "- **In-Patient Hospitalization:** 100% covered for room rent, nursing, medical practitioner fees, and surgeries.\n"
-                "- **ICU Charges:** Covered up to the full sum insured with no per-day capping.\n"
-                "- **Pre & Post Hospitalization:** 60 days pre-admission and 90 days post-discharge medical expenses.\n"
-                "- **Day Care Procedures:** 540+ modern day-care procedures requiring less than 24 hours hospitalization are covered.\n"
-                "- **Emergency Road Ambulance:** Covered up to ₹3,000 per hospitalization.\n"
-                "- **Cashless Network:** Available across 10,000+ partner network hospitals nationwide."
-            )
-        }
+        return _tool_call(
+            "search_policy_docs",
+            {"query": user_message, "product_slug": "clearview-health-individual"},
+        )
 
-    # 3. Deductibles and Copay question
+    # 3. Deductibles and Copay question -> search policy docs
     if any(w in msg for w in ["deductible", "copay", "co-pay"]):
-        return {
-            "content": (
-                "Here is how deductibles and co-pay apply to your active policies:\n\n"
-                "- **Clearview Health Individual:** Zero standard deductible. A 10% co-payment applies only if treatment is taken at a non-network hospital outside your registered zone.\n"
-                "- **Roadwise Private Car:** Mandatory compulsory deductible of ₹1,500 per accidental claim as per IRDAI regulations. Voluntary deductible is set to ₹0.\n"
-                "- **Anchor Term Life:** No deductibles or co-pay apply to life insurance death benefit claims."
-            )
-        }
+        return _tool_call("search_policy_docs", {"query": user_message})
 
-    # 4. Plan comparison
+    # 4. Plan comparison -> fetch real user policies
     if any(w in msg for w in ["compare", "comparison"]) and any(w in msg for w in ["plan", "polic", "current", "my"]):
-        return {
-            "content": (
-                "Here is a comparison of your 3 active policies:\n\n"
-                "1. **Anchor Term Life Plan (Policy #6):** ₹1,00,00,000 pure life risk cover ensuring 100% financial security for your family until age 75.\n"
-                "2. **Clearview Health Individual (Policy #7):** ₹15,00,000 comprehensive medical protection with zero room-rent sub-limits and cashless hospital access.\n"
-                "3. **Roadwise Private Car (Policy #8):** ₹9,50,000 bumper-to-bumper vehicle protection covering accident repairs, third-party liability, and 24x7 roadside assistance."
-            )
-        }
+        return _tool_call("get_my_policies")
 
     # 5. Viewing existing policies - but NOT when asking about coverage, exclusions, or policy clauses
     # Only match if user is explicitly asking to list or view their portfolio

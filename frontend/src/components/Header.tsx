@@ -1,13 +1,15 @@
 // frontend/src/components/Header.tsx
 import React from 'react';
-import { Menu, Mic, Layers, ShieldCheck, Sparkles, Moon, Sun, LogOut, Radio } from 'lucide-react';
+import { Menu, Mic, Layers, ShieldCheck, Sparkles, Moon, Sun, LogOut, ClipboardCheck } from 'lucide-react';
 import type { UserProfile } from '../types';
 
 interface HeaderProps {
   onToggleMobileSidebar: () => void;
   onOpenVoiceMode: () => void;
   onOpenPolicyHub: (tab?: 'policies' | 'claims' | 'catalog') => void;
-  activeView: 'chat' | 'policy_hub';
+  onOpenAdminClaims?: () => void;
+  onBackToChat?: () => void;
+  activeView: 'chat' | 'policy_hub' | 'admin';
   activePolicyCount: number;
   darkMode: boolean;
   onToggleDarkMode: () => void;
@@ -19,6 +21,8 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleMobileSidebar,
   onOpenVoiceMode,
   onOpenPolicyHub,
+  onOpenAdminClaims,
+  onBackToChat,
   activeView,
   activePolicyCount,
   darkMode,
@@ -26,6 +30,7 @@ export const Header: React.FC<HeaderProps> = ({
   onLogout,
   user,
 }) => {
+  const isAdmin = user?.role === 'admin';
   return (
     <header className="h-14 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/80 dark:bg-[#0A0D14]/80 backdrop-blur-xl px-4 sm:px-6 flex items-center justify-between z-30 select-none transition-colors">
       {/* Left: Mobile Toggle & Brand / Mode Indicator */}
@@ -41,7 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* View Switcher Tabs (Claude/ChatGPT inspired segmented navigation) */}
         <div className="flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-white/[0.05] border border-slate-200/60 dark:border-white/[0.06]">
           <button
-            onClick={() => activeView !== 'chat' && onOpenPolicyHub(undefined)}
+            onClick={() => activeView !== 'chat' && onBackToChat?.()}
             className={`
               flex items-center space-x-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all duration-200
               ${activeView === 'chat'
@@ -68,6 +73,21 @@ export const Header: React.FC<HeaderProps> = ({
               {activePolicyCount}
             </span>
           </button>
+
+          {isAdmin && onOpenAdminClaims && (
+            <button
+              onClick={onOpenAdminClaims}
+              className={`
+                flex items-center space-x-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all duration-200
+                ${activeView === 'admin'
+                  ? 'bg-white dark:bg-[#121622] text-slate-900 dark:text-white shadow-sm shadow-slate-950/5'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}
+              `}
+            >
+              <ClipboardCheck className={`w-3.5 h-3.5 ${activeView === 'admin' ? 'text-brand-500' : 'text-slate-400'}`} />
+              <span>Admin Claims</span>
+            </button>
+          )}
         </div>
 
         {/* IRDAI Verified Chip (Desktop) */}

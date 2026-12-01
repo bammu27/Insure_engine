@@ -263,6 +263,34 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   />
                 </div>
 
+                {/* Policy Recommendation Card */}
+                {msg.recommendation_card && (
+                  <div className="mt-3 p-4 rounded-2xl bg-gradient-to-br from-white to-teal-50/40 dark:from-[#121622] dark:to-teal-950/20 border border-teal-200/70 dark:border-teal-800/40 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-brand-500 flex-shrink-0" />
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">
+                          {msg.recommendation_card.name}
+                        </span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50">
+                          {msg.recommendation_card.tag}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                        Recommended Cover: <span className="font-semibold text-slate-900 dark:text-white">{msg.recommendation_card.cover}</span> • Starting <span className="font-semibold text-brand-600 dark:text-emerald-400">{msg.recommendation_card.premium}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => onOpenPolicyHub('catalog')}
+                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#0B0F19] hover:bg-teal-50 dark:hover:bg-teal-950/40 text-brand-700 dark:text-emerald-300 border border-teal-200/80 dark:border-teal-800/50 text-xs font-semibold transition-all flex items-center space-x-1 self-start sm:self-auto"
+                    >
+                      <span>View in Catalog</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
                 {/* Policy Citation Pills */}
                 {msg.citations && msg.citations.length > 0 && (
                   <div className="pt-2 flex flex-wrap items-center gap-1.5">
